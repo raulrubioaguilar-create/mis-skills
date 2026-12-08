@@ -70,6 +70,7 @@ export function muestra(c: Campo, x: number, y: number): number {
 }
 
 const BRILLO = [200, 215, 255];
+const NEGRO = [22, 14, 18];
 const ruido = (x: number, y: number) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 1024 / 1024;
 /** distancia en píxeles a la línea entera más cercana de una coordenada v que cambia fw por píxel */
 const enPx = (v: number, fw: number) => Math.abs(v - Math.round(v)) / Math.max(1e-4, fw);
@@ -105,6 +106,8 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   const piel = desenfocar(base[1], (sep * 0.06) / f);
   const my0 = ((cara.ojoI.y + cara.ojoD.y) / 2) * h;
   const tope = my0 + sep * 1.4; // bajo la boca ya no hay pelo: de ahí abajo manda el recorte de la foto
+  const y0 = my0 + sep * 1.1; // donde empieza el cuello
+  const R1 = Math.asin(0.92) / 0.92, D1 = 1 / Math.sqrt(1 - 0.92 * 0.92); // radio y pendiente del envolvente en el borde
   const media = (l: Campo, n: Campo, x: number, y: number) => muestra(l, x, y) / Math.max(1e-3, muestra(n, x, y));
 
   // 2. de dónde viene la luz: la mejilla más iluminada, y siempre algo desde arriba
@@ -156,6 +159,7 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
 
   // 4. píxel a píxel: silueta, luz, relieve, costuras y tejido
   const paso = sep * 0.62;
+  const ex = cara.pecho.x * w, eyy = cara.pecho.y * h;
   // la cara empuja la tela desde dentro: nariz, cejas, cuencas, pómulos, boca y barbilla
   // [x, y, ancho, alto, altura], en distancias entre ojos desde el punto medio de los ojos
   const mx = ((cara.ojoI.x + cara.ojoD.x) / 2) * w, my = ((cara.ojoI.y + cara.ojoD.y) / 2) * h;
@@ -175,14 +179,14 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const cab = 1 - smooth((q - 1) / 0.5); // 1 en la cabeza, 0 en el cuerpo
 
       // coordenadas sobre la tela: en la cabeza, longitud y latitud, para que las costuras la rodeen
-      let U = x - hx, V = y - hy;
-      if (cab > 0) {
-        const lat = Math.asin(Math.max(-1, Math.min(1, dy)));
-        const lon = Math.asin(Math.max(-1, Math.min(1, dx / Math.max(0.05, Math.cos(lat)))));
-        U += (lon * rx - U) * cab;
-        V += (lat * ry - V) * cab;
-      }
-      const a = (x - hx + y - hy) / paso, b = (x - hx - y + hy) / paso, u = U / paso;
+      // en la cabeza la tela se comprime hacia el borde, como al rodear una esfera; fuera, el radio sigue
+      // creciendo sin plegarse y vuelve poco a poco al paso normal del cuerpo
+      const rho = Math.sqrt(q);
+      const R = rho <= 1 ? Math.asin(0.92 * rho) / 0.92 : R1 + (rho - 1) + (D1 - 1) * 0.3 * (1 - Math.exp(-(rho - 1) / 0.3));
+      const estira = rho > 1e-3 ? R / rho : 1;
+      const U = (x - hx) * estira, V = (y - hy) * estira;
+      // la retícula usa las coordenadas que envuelven la cabeza: los rombos se curvan con el cráneo
+      const a = (U + V) / paso, b = (U - V) / paso, u = U / paso;
       const fa = Math.abs(a - (x ? izA : a)) + Math.abs(a - (y ? antA[x] : a));
       const fb = Math.abs(b - (x ? izB : b)) + Math.abs(b - (y ? antB[x] : b));
       const fu = Math.abs(u - (x ? izU : u)) + Math.abs(u - (y ? antU[x] : u));
@@ -195,12 +199,13 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const bA = muestra(borde, x, y);
       const craneo = 1 - smooth(((Math.sqrt(q) - 1) * Math.min(rx, ry)) / 1.2 + 0.5);
       // la cara de la foto por debajo de los ojos, sin orejas (una la tapa el pelo y quedaría a medias)
-      const lado = sep * (1.02 - 0.27 * Math.min(1, Math.max(0, (y - my) / (tope - my)))); // se estrecha hacia el cuello
+      const lado = sep * (1.02 - 0.17 * Math.min(1, Math.max(0, (y - my) / (tope - my)))); // se estrecha hacia el cuello
       const dentro = 1 - smooth((Math.abs(x - hx) - lado) / 2);
       const rostro = y > my - sep * 0.2 ? smooth((muestra(piel, x, y) - 0.33) / 0.08) * dentro : 0;
-      // el cuello entero bajo la mandíbula, aunque esté en sombra
-      const cuello = y > my + sep * 1.1 ? (1 - smooth((Math.abs(x - hx) - sep * 0.72) / 2)) * foto[p + 3] / 255 : 0;
-      const alfa = y < tope ? Math.max(craneo, rostro, cuello) : foto[p + 3] / 255;
+      // el cuello entero bajo la mandíbula, aunque esté en sombra, y se abre hacia los hombros sin escalones
+      const ancho0 = sep * (0.6 + 0.25 * Math.min(1, Math.max(0, (y - y0) / (tope - y0)))) + Math.max(0, y - tope) * 1.6;
+      const cuello = y > y0 ? (1 - smooth((Math.abs(x - hx) - ancho0) / 2)) * foto[p + 3] / 255 : 0;
+      const alfa = Math.max(y < tope ? Math.max(craneo, rostro) : 0, cuello);
       if (alfa < 0.004) {
         o[p + 3] = 0;
         continue;
@@ -233,11 +238,15 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const rel = (sp * rp + so * ro * (0.08 + 1.1 * (1 - cab))) / Math.max(1e-3, sp + so); // sin rizos bajo la tela
       luz *= 1 + Math.max(-0.7, Math.min(0.7, rel));
 
-      // costuras: una central de la coronilla al pecho; el cuerpo lleva un acolchado de rombos
-      const dl = cab < 0.7 ? Math.min(enPx(a, fa), enPx(b, fb)) : 1e9;
+      // costuras: una central de la coronilla al pecho y una retícula de rombos por todo el traje
+      const dl = Math.min(enPx(a, fa), enPx(b, fb));
       const dc = Math.abs(u) / Math.max(1e-4, fu);
-      const lomo = Math.max(cinta(dl, ancho) * (1 - cab), cinta(dc, ancho * 1.6));
-      const hondo = Math.max(surco(dl, ancho) * (1 - cab), surco(dc, ancho * 1.6));
+      const lomo = Math.max(cinta(dl, ancho * 1.3), cinta(dc, ancho * 1.6));
+      const hondo = Math.max(surco(dl, ancho * 1.3), surco(dc, ancho * 1.6));
+      // cordón negro en relieve sobre el rojo; el azul queda acolchado del mismo tono
+      const sobreRojo = smooth((o[p] - o[p + 2] - 40) / 60);
+      const libre = smooth((Math.hypot(x - ex, y - eyy) - sep * 0.68) / 2); // el símbolo queda limpio
+      const negro = Math.max(cinta(dl, ancho * 1.3) * libre, cinta(dc, ancho * 1.3)) * sobreRojo;
       const relleno = 0.9 + 0.12 * Math.min(1, dl / (paso * 0.2)); // cada rombo se abomba
       luz *= (1 + 0.2 * lomo) * (1 - 0.32 * hondo) * (cab + (1 - cab) * relleno);
 
@@ -247,7 +256,7 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const ndh = Math.max(0, (nx * lx + ny * ly + nz * (lz + 1)) / hn);
       const brillo = cab * (0.16 * ndh ** 8 + 0.08 * (1 - nz) ** 3) + 0.12 * smooth((luz - 0.9) / 0.4);
       for (let j = 0; j < 3; j++) {
-        o[p + j] = o[p + j] * k + brillo * BRILLO[j];
+        o[p + j] = (o[p + j] + (NEGRO[j] - o[p + j]) * negro) * k + brillo * BRILLO[j];
       }
       o[p + 3] = alfa * 255;
     }
