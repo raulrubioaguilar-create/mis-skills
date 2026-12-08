@@ -59,38 +59,33 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   ctx.lineTo(cx, cy + sep * 1.6);
   ctx.stroke();
 
-  // 3. visor corrido de lado a lado, marco negro y cristal claro
-  ctx.save();
-  ctx.translate((cara.ojoI.x + cara.ojoD.x) * 0.5 * w, (cara.ojoI.y + cara.ojoD.y) * 0.5 * h);
-  ctx.rotate(Math.atan2((cara.ojoD.y - cara.ojoI.y) * h, sep));
-  const a = sep * 0.98;
-  const b = sep * 0.2;
-  const visor = () => {
+  // 3. una lente por ojo, justo encima de cada ojo: cristal ahumado con marco rojo
+  // (antes era un visor corrido que subía hasta las cejas y dejaba una franja blanca)
+  const giro = Math.atan2((cara.ojoD.y - cara.ojoI.y) * h, sep);
+  const rx = sep * 0.27;
+  const ry = sep * 0.12;
+  for (const o of [cara.ojoI, cara.ojoD]) {
+    ctx.save();
+    ctx.translate(o.x * w, o.y * h);
+    ctx.rotate(giro);
     ctx.beginPath();
-    ctx.moveTo(-a, -b * 0.6);
-    ctx.quadraticCurveTo(0, -b * 1.5, a, -b * 0.6);
-    ctx.quadraticCurveTo(a * 1.06, b * 0.4, a * 0.82, b);
-    ctx.quadraticCurveTo(0, b * 0.35, -a * 0.82, b);
-    ctx.quadraticCurveTo(-a * 1.06, b * 0.4, -a, -b * 0.6);
-    ctx.closePath();
-  };
-  visor();
-  ctx.lineJoin = "round";
-  ctx.lineWidth = sep * 0.09;
-  ctx.strokeStyle = "#07080c";
-  ctx.stroke();
-  const gr = ctx.createLinearGradient(0, -b, 0, b);
-  gr.addColorStop(0, "#fbf7ef");
-  gr.addColorStop(1, "#c9dbe6");
-  ctx.fillStyle = gr;
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,.95)";
-  ctx.lineWidth = sep * 0.025;
-  ctx.beginPath();
-  ctx.moveTo(-a * 0.6, -b * 0.65);
-  ctx.quadraticCurveTo(-a * 0.2, -b * 0.95, a * 0.15, -b * 0.9);
-  ctx.stroke();
-  ctx.restore();
+    ctx.roundRect(-rx, -ry, rx * 2, ry * 2, ry);
+    const gr = ctx.createLinearGradient(0, -ry, 0, ry);
+    gr.addColorStop(0, "#3c6a8c");
+    gr.addColorStop(1, "#0b1222");
+    ctx.fillStyle = gr;
+    ctx.fill();
+    ctx.lineWidth = sep * 0.04;
+    ctx.strokeStyle = "#d63028";
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.6)";
+    ctx.lineWidth = sep * 0.018;
+    ctx.beginPath();
+    ctx.moveTo(-rx * 0.6, -ry * 0.45);
+    ctx.lineTo(-rx * 0.05, -ry * 0.45);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // 4. diafragma de cámara en el pecho: el emblema de alguien que vive de sus fotos
   ctx.save();
