@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ARRANQUE, CASA, INICIO, PANTALLAS, PLANOS, ZONAS, enParada, finParada, paradaSiguiente, planoEn, sZona, tauDe, tauZona, zonaCercana, zonaEn } from "@/lib/vuelo";
+import { ARRANQUE, CASA, INICIO, PANTALLAS, PLANOS, ZONAS, enParada, finParada, paradaSiguiente, planoEn, sZona, tauDe, tauZona, zonaEn } from "@/lib/vuelo";
 import { deslizar, reducido } from "./Motor";
 import type { Vuelo3D } from "./vuelo3d";
 
@@ -43,7 +43,6 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
   const [plano, setPlano] = useState(0);
   const [inicio, setInicio] = useState(true);
   const [estado, setEstado] = useState<"cargando" | "listo" | "sin-3d">("cargando");
-  const [quieto, setQuieto] = useState(false);
   const irRef = useRef<(k: number, max: number) => void>(() => {});
 
   /** Hasta dónde llega la ciudad (pantallas): con un capítulo abierto, hasta su parada. */
@@ -51,8 +50,9 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
 
   useEffect(() => {
     const el = pista.current!;
+    // con «reducir movimiento» (en muchos móviles viene puesto, o lo pone el ahorro de batería) se sigue
+    // balanceando al bajar, porque lo mueve tu dedo; lo que se quita es lo que se mueve solo
     const sinMovimiento = reducido();
-    setQuieto(sinMovimiento);
     // el alto de pantalla se mide una vez (y al cambiar el ancho): si cambiase al esconderse la barra del
     // móvil, el recorrido daría saltos
     let alto = innerHeight, ancho = innerWidth;
@@ -79,7 +79,7 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
       antes = ahora;
       const top = el.getBoundingClientRect().top;
       const s = donde();
-      const objetivo = sinMovimiento ? tauZona(zonaCercana(s)) : tauDe(s);
+      const objetivo = tauDe(s);
       const previo = tau;
       // un pelín de suavizado (la rueda va a saltos); un salto grande, directo
       tau = !dt || Math.abs(objetivo - tau) > 4 ? objetivo : tau + (objetivo - tau) * (1 - Math.exp(-dt * 14));
@@ -96,16 +96,16 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
       }
 
       // lo que cambia poco, por React
-      const z = !fijo && top > 1 ? null : sinMovimiento ? zonaCercana(s) : zonaEn(s);
+      const z = !fijo && top > 1 ? null : zonaEn(s);
       const pl = planoEn(tau);
-      const tx = !sinMovimiento && z === null && tau - INICIO[pl] > 0.25 && tau - INICIO[pl] < 3.4 ? pl : -1;
+      const tx = z === null && tau - INICIO[pl] > 0.25 && tau - INICIO[pl] < 3.4 ? pl : -1;
       const ini = s < ARRANQUE * 0.8;
       if (vistos.zona !== (z ?? -1)) setZona(z);
       if (vistos.texto !== tx) setTexto(tx < 0 ? null : tx);
       if (vistos.plano !== pl) setPlano(pl);
       if (vistos.inicio !== ini) setInicio(ini);
       vistos = { zona: z ?? -1, texto: tx, plano: pl, inicio: ini };
-      // con movimiento reducido no se mece: solo se pinta un rato tras cada cambio (lo que tarda el vídeo en saltar)
+      // con movimiento reducido no se mece solo: se pinta mientras bajas y un rato después (lo que tarda el vídeo)
       pintando = false;
       if (!sinMovimiento || ahora < hasta) raf = requestAnimationFrame(pintar);
     };
@@ -228,7 +228,7 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
         ))}
 
         <p className={`ciudad-ayuda ${inicio && estado !== "cargando" ? "ver" : ""}`} aria-hidden={!inicio}>
-          {quieto ? "Baja para ir de sitio en sitio" : "Baja y cruzamos Nueva York"}
+          Baja y cruzamos Nueva York
           <span className="ciudad-flecha" aria-hidden>↓</span>
         </p>
 

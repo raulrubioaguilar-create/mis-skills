@@ -49,6 +49,13 @@ function rollo() {
     v.preload = "auto";
     if (!v.src) v.src = v._url;
   };
+  // con el ahorro de batería del iPhone (o si el navegador pide un gesto) un vídeo solo arranca si su primer
+  // play llega dentro de un toque: cada toque desbloquea los que ya están pedidos
+  const desbloquear = () => vids.forEach((v) => {
+    if (v.src && !v.dataset.ok) { v.dataset.ok = "1"; v.play().catch(() => { delete v.dataset.ok; }); }
+  });
+  addEventListener("touchend", desbloquear, { passive: true });
+  addEventListener("click", desbloquear);
   const texturas = vids.map((v) => {
     const t = new THREE.VideoTexture(v);
     t.minFilter = t.magFilter = THREE.LinearFilter;
@@ -66,7 +73,8 @@ function rollo() {
   /** Lleva el vídeo `i` al segundo `t` a la velocidad `vel`: acelera o frena un poco para no desfasarse. */
   const sincronizar = (i: number, t: number, vel: number) => {
     const v = vids[i];
-    if (v.readyState < 1) return;
+    // el Safari del iPhone no descarga nada hasta que se le da a play
+    if (v.readyState < 1) { if (vel >= 0.05 && v.paused) v.play().catch(() => {}); return; }
     const d = t - v.currentTime;
     if (vel < 0.05) {
       if (!v.paused) v.pause();
@@ -81,17 +89,19 @@ function rollo() {
 
   return {
     /** Pone en marcha lo que se ve, pide lo siguiente y para lo demás. Devuelve la textura de cada toma. */
-    mover(f: Fondo, vel: number, quieto: boolean) {
+    mover(f: Fondo, vel: number) {
       const usados = [f.a.plano, f.b?.plano].filter((x): x is number => x !== undefined);
       for (const i of usados) { pedir(i); pedir(i + 1); }
       vids.forEach((v, i) => { if (!usados.includes(i) && !v.paused) v.pause(); });
       // `vel` es la del recorrido: cada vídeo va a su ritmo
-      for (const t of [f.a, f.b]) if (t) sincronizar(t.plano, t.t, quieto ? 0 : vel * ritmo(t.plano));
+      for (const t of [f.a, f.b]) if (t) sincronizar(t.plano, t.t, vel * ritmo(t.plano));
       const tex = (i: number) => (vids[i].readyState >= 2 ? texturas[i] : posters[i].image ? posters[i] : null);
       return { a: tex(f.a.plano), b: f.b ? tex(f.b.plano) : null };
     },
     parar() { vids.forEach((v) => v.pause()); },
     destroy() {
+      removeEventListener("touchend", desbloquear);
+      removeEventListener("click", desbloquear);
       vids.forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); });
       enteros.forEach((u) => URL.revokeObjectURL(u));
       [...texturas, ...posters].forEach((t) => t.dispose());
@@ -187,10 +197,11 @@ export async function montar(canvas: HTMLCanvasElement) {
   resize();
 
   return {
-    /** Pinta el punto `tau` del recorrido, que avanza a `vel` (s/s); `t` es el reloj (s). */
+    /** Pinta el punto `tau` del recorrido, que avanza a `vel` (s/s); `t` es el reloj (s). `quieto`: sin giro ni desenfoque de cámara. */
     render(tau: number, vel: number, t: number, quieto = false) {
       const f: Fondo = fondo(tau, t);
-      const tex = videos.mover(f, vel, quieto);
+      if (quieto) f.giro = f.borroso = 0;
+      const tex = videos.mover(f, vel);
       const u = bg.mat.uniforms;
       u.tA.value = tex.a ?? tex.b;
       u.tB.value = tex.b ?? tex.a;
