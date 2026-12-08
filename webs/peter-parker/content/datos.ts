@@ -158,7 +158,7 @@ export const FOTOS: Foto[] = [
 /** El mismo retrato dos veces: de día tal cual, de noche con el traje pintado encima. */
 export const DOBLE = {
   sin: { alt: "Peter Parker sin máscara", hora: "Martes, 16:10", que: "Examen de química. Me sé la mitad." },
-  con: { alt: "El mismo retrato con el traje marino y el visor puestos", hora: "Martes, 23:40", que: "Tres robos, un gato en un árbol y un chiste malo." },
+  con: { alt: "El mismo retrato con la máscara roja y el traje marino puestos", hora: "Martes, 23:40", que: "Tres robos, un gato en un árbol y un chiste malo." },
 };
 
 export type Variante = "casero" | "neopreno" | "nocturno" | "visor" | "invierno" | "ahora";

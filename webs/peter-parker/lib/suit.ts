@@ -70,6 +70,7 @@ export function muestra(c: Campo, x: number, y: number): number {
 }
 
 const ROJO = [214, 48, 40];
+const MASCARA = [186, 22, 32];
 const BRILLO = [200, 215, 255];
 const ruido = (x: number, y: number) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 1024 / 1024;
 /** distancia en píxeles a la línea entera más cercana de una coordenada v que cambia fw por píxel */
@@ -79,9 +80,9 @@ const cinta = (d: number, w: number) => 1 - smooth((d - w) / 1.2);
 const surco = (d: number, w: number) => Math.exp(-(((d - w * 2.4) / (w * 0.9)) ** 2));
 
 /**
- * Pinta la otra identidad sobre el retrato con un traje de diseño propio, como tela de verdad:
- * la cabeza es una capucha que tapa pelo y rasgos, con la luz de la foto y el relieve de nariz y pómulos;
- * acolchado de ribete rojo que rodea la cabeza, lentes de cristal ahumado y un diafragma en el pecho.
+ * Pinta la otra identidad sobre el retrato como tela de verdad: una máscara roja que tapa pelo y rasgos,
+ * con la luz de la foto y el relieve de nariz y pómulos, ojos grandes de malla blanca, y un traje marino
+ * acolchado con una costura roja y un diafragma en el pecho.
  */
 export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -208,14 +209,16 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const rel = (sp * rp + so * ro * (0.3 + 0.9 * (1 - cab))) / Math.max(1e-3, sp + so);
       luz *= 1 + Math.max(-0.7, Math.min(0.7, rel));
 
-      // costuras: la capucha va en tres paños (central y dos laterales); una cinta roja fina baja
-      // por la costura central; el cuerpo lleva un acolchado de rombos del mismo marino
+      // la máscara es roja hasta la mandíbula; el cuello y el cuerpo, marinos
+      const roja = Math.max(1 - smooth((q - 1) / 0.03), 1 - smooth((y - hy - ry * 0.55) / (2 * g)));
+
+      // costuras: una central de la coronilla al pecho, roja en el cuerpo; el cuerpo lleva
+      // un acolchado de rombos del mismo marino
       const dl = cab < 0.7 ? Math.min(enPx(a, fa), enPx(b, fb)) : 1e9;
       const dc = Math.abs(u) / Math.max(1e-4, fu);
-      const dp = cab > 0.2 ? Math.abs(Math.abs(u) - (1.1 * rx) / paso) / Math.max(1e-4, fu) : 1e9;
       const rib = cinta(dc, ancho * 0.7);
-      const lomo = Math.max(cinta(dl, ancho) * (1 - cab), cinta(dc, ancho * 1.6), cinta(dp, ancho * 1.6));
-      const hondo = Math.max(surco(dl, ancho) * (1 - cab), surco(dc, ancho * 1.6), surco(dp, ancho * 1.6));
+      const lomo = Math.max(cinta(dl, ancho) * (1 - cab), cinta(dc, ancho * 1.6));
+      const hondo = Math.max(surco(dl, ancho) * (1 - cab), surco(dc, ancho * 1.6));
       const relleno = 0.9 + 0.12 * Math.min(1, dl / (paso * 0.2)); // cada rombo se abomba
       luz *= (1 + 0.2 * lomo) * (1 - 0.32 * hondo) * (cab + (1 - cab) * relleno);
 
@@ -225,7 +228,8 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const ndh = Math.max(0, (nx * lx + ny * ly + nz * (lz + 1)) / hn);
       const brillo = cab * (0.16 * ndh ** 8 + 0.08 * (1 - nz) ** 3) + 0.12 * smooth((luz - 0.9) / 0.4);
       for (let j = 0; j < 3; j++) {
-        const alb = o[p + j] + (ROJO[j] - o[p + j]) * rib;
+        const tela = o[p + j] + (MASCARA[j] - o[p + j]) * roja;
+        const alb = tela + (ROJO[j] - tela) * rib * (1 - roja);
         o[p + j] = alb * k + brillo * BRILLO[j];
       }
       o[p + 3] = alfa * 255;
@@ -233,68 +237,98 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   }
   ctx.putImageData(lienzo, 0, 0);
 
-  // 5. una lente por ojo: hundida en la tela, cristal ahumado con el reflejo de una ventana y marco rojo
+  // 5. ojos grandes de malla blanca, anchos hasta las sienes, con un filo oscuro fino
   const giro = Math.atan2((cara.ojoD.y - cara.ojoI.y) * h, sep);
-  const lrx = sep * 0.31, lry = sep * 0.15;
-  [cara.ojoI, cara.ojoD].forEach((ojo, k) => {
+  const forma = (k: number) => {
+    const P = (x: number, y: number) => [k * x * sep * 1.12, y * sep * 1.12] as const;
+    ctx.beginPath();
+    ctx.moveTo(...P(0.12, 0.13)); // la punta de dentro baja hacia la nariz
+    ctx.bezierCurveTo(...P(0.08, -0.3), ...P(0.6, -0.54), ...P(1.04, -0.25));
+    ctx.bezierCurveTo(...P(1.0, 0.1), ...P(0.52, 0.33), ...P(0.12, 0.13));
+    ctx.closePath();
+  };
+  const punto = document.createElement("canvas");
+  punto.width = punto.height = 3;
+  const pc = punto.getContext("2d")!;
+  pc.fillStyle = "rgba(30,36,48,.2)";
+  pc.fillRect(0, 0, 1, 1);
+  const malla = ctx.createPattern(punto, "repeat")!;
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(giro);
+  for (const k of [-1, 1]) {
+    // hundido en la tela: sombra corta alrededor
     ctx.save();
-    ctx.translate(ojo.x * w, ojo.y * h);
-    ctx.rotate(giro + (k ? -0.1 : 0.1)); // la esquina de fuera, un poco más alta
-    const forma = () => {
-      ctx.beginPath();
-      ctx.roundRect(-lrx, -lry, lrx * 2, lry * 2, [lry * 1.1, lry * 1.1, lry * 0.8, lry * 0.8]);
-    };
-    ctx.shadowColor = "rgba(0,0,0,.7)";
-    ctx.shadowBlur = sep * 0.09;
-    ctx.shadowOffsetX = -lx * sep * 0.05;
-    ctx.shadowOffsetY = sep * 0.04;
-    forma();
-    ctx.fillStyle = "#070a14";
+    ctx.shadowColor = "rgba(40,0,0,.6)";
+    ctx.shadowBlur = sep * 0.05;
+    ctx.shadowOffsetY = sep * 0.02;
+    forma(k);
+    ctx.fillStyle = "#dde1e6";
     ctx.fill();
-    ctx.shadowColor = "transparent";
+    ctx.restore();
 
     ctx.save();
-    forma();
+    forma(k);
     ctx.clip();
-    const cristal = ctx.createLinearGradient(0, -lry, 0, lry);
-    cristal.addColorStop(0, "#2b4a6b");
-    cristal.addColorStop(0.45, "#101a2e");
-    cristal.addColorStop(1, "#05070d");
-    ctx.fillStyle = cristal;
-    ctx.fillRect(-lrx, -lry, lrx * 2, lry * 2);
-    const halo = ctx.createRadialGradient(-lrx * 0.35, -lry * 0.9, 0, -lrx * 0.35, -lry * 0.9, lrx * 0.9);
-    halo.addColorStop(0, "rgba(220,235,255,.38)");
-    halo.addColorStop(0.5, "rgba(220,235,255,.1)");
-    halo.addColorStop(1, "rgba(220,235,255,0)");
-    ctx.fillStyle = halo;
-    ctx.fillRect(-lrx, -lry, lrx * 2, lry * 2);
-    ctx.fillStyle = "rgba(235,245,255,.2)";
-    ctx.beginPath();
-    ctx.roundRect(-lrx * 0.66, -lry * 0.62, lrx * 0.34, lry * 0.45, lry * 0.12);
-    ctx.fill();
-    ctx.fillStyle = "rgba(120,170,220,.22)";
-    ctx.fillRect(-lrx, lry * 0.62, lrx * 2, lry * 0.4);
-    ctx.fillStyle = "rgba(255,255,255,.9)";
-    ctx.beginPath();
-    ctx.arc(lrx * 0.48, -lry * 0.34, sep * 0.016, 0, Math.PI * 2);
-    ctx.fill();
+    const arriba = ctx.createLinearGradient(0, -sep * 0.48, 0, sep * 0.3);
+    arriba.addColorStop(0, "#fbfcfd");
+    arriba.addColorStop(0.55, "#e4e8ed");
+    arriba.addColorStop(1, "#aeb5bf");
+    ctx.fillStyle = arriba;
+    ctx.fillRect(-sep * 1.2, -sep, sep * 2.4, sep * 2);
+    // el lado que no da la luz y las puntas que se curvan con la cabeza, más apagados
+    const lado = ctx.createLinearGradient(-sep, 0, sep, 0);
+    lado.addColorStop(0, `rgba(50,60,80,${Math.max(0, lx) * 0.5})`);
+    lado.addColorStop(0.5, "rgba(50,60,80,0)");
+    lado.addColorStop(1, `rgba(50,60,80,${Math.max(0, -lx) * 0.5})`);
+    ctx.fillStyle = lado;
+    ctx.fillRect(-sep * 1.2, -sep, sep * 2.4, sep * 2);
+    const curva = ctx.createRadialGradient(0, -sep * 0.05, sep * 0.35, 0, -sep * 0.05, sep);
+    curva.addColorStop(0, "rgba(60,70,90,0)");
+    curva.addColorStop(1, "rgba(60,70,90,.3)");
+    ctx.fillStyle = curva;
+    ctx.fillRect(-sep * 1.2, -sep, sep * 2.4, sep * 2);
+    const rebote = ctx.createLinearGradient(0, 0, 0, sep * 0.3); // el rojo de la tela se refleja abajo
+    rebote.addColorStop(0, "rgba(200,30,40,0)");
+    rebote.addColorStop(1, "rgba(200,30,40,.18)");
+    ctx.fillStyle = rebote;
+    ctx.fillRect(-sep * 1.2, -sep, sep * 2.4, sep * 2);
+    ctx.fillStyle = malla;
+    ctx.fillRect(-sep * 1.2, -sep, sep * 2.4, sep * 2);
+    // la tela hace sombra por dentro del borde, más bajo el arco de arriba
+    ctx.shadowColor = "rgba(20,0,0,.55)";
+    ctx.shadowBlur = sep * 0.05;
+    ctx.shadowOffsetY = sep * 0.025;
+    ctx.lineWidth = sep * 0.04;
+    ctx.strokeStyle = "rgba(20,0,0,.5)";
+    forma(k);
+    ctx.stroke();
+    ctx.shadowColor = "transparent";
+    // reflejo blando arriba, hacia la sien
+    const reflejo = ctx.createRadialGradient(k * sep * 0.6, -sep * 0.28, 0, k * sep * 0.6, -sep * 0.28, sep * 0.36);
+    reflejo.addColorStop(0, "rgba(255,255,255,.7)");
+    reflejo.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = reflejo;
+    ctx.fillRect(-sep * 1.2, -sep, sep * 2.4, sep * 2);
     ctx.restore();
 
-    forma();
-    const marco = ctx.createLinearGradient(0, -lry, 0, lry);
-    marco.addColorStop(0, "#ef6a5f");
-    marco.addColorStop(0.5, "#c8291f");
-    marco.addColorStop(1, "#6e120d");
-    ctx.lineWidth = sep * 0.055;
-    ctx.strokeStyle = marco;
+    forma(k);
+    ctx.lineWidth = sep * 0.038;
+    ctx.strokeStyle = "#1c0a0c";
     ctx.stroke();
-    ctx.lineWidth = sep * 0.012;
-    ctx.strokeStyle = "rgba(255,220,210,.55)";
+    // la tela monta sobre el filo: un labio con luz por encima, solo por fuera del ojo
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(-lrx * 0.55, -lry - sep * 0.014);
-    ctx.lineTo(lrx * 0.45, -lry - sep * 0.014);
+    ctx.rect(-sep * 1.5, -sep * 1.5, sep * 3, sep * 3);
+    forma(k);
+    ctx.clip("evenodd");
+    ctx.translate(0, -sep * 0.03);
+    forma(k);
+    ctx.lineWidth = sep * 0.025;
+    ctx.strokeStyle = "rgba(255,140,130,.35)";
     ctx.stroke();
     ctx.restore();
-  });
+  }
+  ctx.restore();
   return c;
 }
