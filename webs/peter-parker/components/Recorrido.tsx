@@ -9,7 +9,7 @@ import Trajes from "./Trajes";
 import Tienda from "./Tienda";
 import Cierre from "./Cierre";
 import { CAMA_PLANOS, COLGADOR_PLANOS, ESCRITORIO, MOCHILA_PLANOS } from "@/content/datos";
-import { ZONAS } from "@/lib/juego";
+import { ZONAS } from "@/lib/vuelo";
 import { scrollToId } from "./Motor";
 
 const NOCHE = "#0b0d12";
@@ -47,7 +47,7 @@ const CAPITULOS: Record<string, ReactNode> = {
 
 /**
  * La ciudad y, debajo, solo el capítulo de la zona en la que has entrado: se monta al entrar y se desmonta
- * al volver a la ciudad. El índice abre cualquiera con el evento `pp:abrir` (y deja el juego en su zona).
+ * al volver a la ciudad. El índice abre cualquiera con el evento `pp:abrir` (y deja la ciudad en su zona).
  */
 export default function Recorrido() {
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -91,14 +91,13 @@ export default function Recorrido() {
     if (!abierto) ScrollTrigger.refresh();
   }, [abierto]);
 
-  const volver = (otraVuelta: boolean) => {
-    if (otraVuelta) window.dispatchEvent(new Event("pp:reiniciar"));
-    scrollToId("edificio");
-  };
+  // la ciudad sabe dónde volver: a la parada de este capítulo, o al principio para otra vuelta
+  const volver = (otraVuelta: boolean) => window.dispatchEvent(new Event(otraVuelta ? "pp:reiniciar" : "pp:volver"));
+  const k = abierto ? ZONAS.findIndex((z) => z.id === abierto) : -1;
 
   return (
     <>
-      <Ciudad onEntrar={(k) => abrir(ZONAS[k].id)} abierto={!!abierto} />
+      <Ciudad onEntrar={(k) => abrir(ZONAS[k].id)} abierto={k < 0 ? null : k} onCerrar={() => setAbierto(null)} />
       {abierto && (
         <div ref={caja} key={abierto} className="capitulo-abierto">
           {CAPITULOS[abierto]}

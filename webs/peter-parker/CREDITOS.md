@@ -17,19 +17,20 @@ Fotos de [Unsplash](https://unsplash.com/license) (licencia Unsplash, uso libre)
 | `foto-acera.webp` | Clay LeConey | https://unsplash.com/photos/-8zMKzmXdKQ |
 | `foto-deposito.webp` | Brooke Balentine | https://unsplash.com/photos/z1BZnQfsPW4 |
 
-Vídeos del juego de la ciudad (`public/video/`, preparados con `scripts/videos.sh`, que también saca los pósters de `public/img/ciudad/`), de uso libre:
+Vídeos de la ciudad (`public/video/`, preparados con `scripts/videos.sh`, que también saca los pósters de `public/img/ciudad/`), de uso libre:
 
 | Archivo | Vídeo | Licencia |
 |---|---|---|
-| `midtown.mp4` | Mixkit 30386, «Zoom out shot of buildings and skyscrapers in NYC» | [Mixkit](https://mixkit.co/license/#videoFree) |
-| `calles.mp4` | Mixkit 26920, «Top aerial shot of the city life at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
-| `puente.mp4` | Mixkit 4087, «New York City view at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `despegue.mp4` | Mixkit 30400, «Tilt aerial shot revealing the New York skyline» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `avenida.mp4` | Mixkit 30465, «Aerial tour between city blocks in New York» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `calle.mp4` | Mixkit 27066, «Flying over a street in a New York neighborhood» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `puente.mp4` | Mixkit 26921, «Aerial shot of the urban life in New York City» | [Mixkit](https://mixkit.co/license/#videoFree) |
 | `barrio.mp4` | Coverr, «The streets at sunset» | [Coverr](https://coverr.co/license) |
 | `ventana.mp4` | Mixkit 27662, «Looking out from a hotel window» | [Mixkit](https://mixkit.co/license/#videoFree) |
 
 El cuerpo del muñeco (`public/modelos/cuerpo.json`, glTF preparado con `scripts/cuerpo.mjs`) es el X Bot de [Mixamo](https://www.mixamo.com) (Adobe) que trae three.js en sus ejemplos (`examples/models/gltf/Xbot.glb`), con las proporciones retocadas en el navegador. El traje (rojo y azul, red fina de rombos, ojos grandes y el diafragma de cámara como emblema) es diseño propio, pintado en un shader.
 
-`public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, el muñeco 3D que cruza la ciudad y las máscaras son un diseño propio (rojo y azul, red fina de costuras oscuras y un diafragma de cámara plateado como emblema). En el juego de la ciudad solo el muñeco es 3D; la ciudad son esos vídeos reales.
+`public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, el muñeco 3D que cruza la ciudad y las máscaras son un diseño propio (rojo y azul, red fina de costuras oscuras y un diafragma de cámara plateado como emblema). En la ciudad solo el muñeco es 3D; la ciudad son esos vídeos reales.
 
 Si falta esa carpeta, la web enseña una silueta (`hero-marcador.svg`) en su lugar. Para ponerla:
 

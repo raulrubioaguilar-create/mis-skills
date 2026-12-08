@@ -1,9 +1,9 @@
-// El motor del juego de la ciudad: de fondo, los vídeos reales (cinco planos que se funden con un empujón
-// de cámara) y, delante, el muñeco 3D con su telaraña. El vídeo va a la velocidad que lleva él. Se carga
-// aparte (import dinámico) y no tiene bucle propio: quien lo monta llama a render(j, t) en cada fotograma.
+// El motor de la ciudad: de fondo, los vídeos reales (seis planos que se funden con un empujón de cámara)
+// y, delante, el muñeco 3D con su telaraña. El scroll lleva el recorrido y el vídeo le sigue. Se carga
+// aparte (import dinámico) y no tiene bucle propio: quien lo monta llama a render(tau, vel, t) en cada fotograma.
 import * as THREE from "three";
 import { FOV } from "@/lib/pelicula";
-import { PLANOS, ZONAS, estado, fondo, type Fondo, type Juego } from "@/lib/juego";
+import { PLANOS, estado, fondo, ritmo, type Fondo } from "@/lib/vuelo";
 import { cargarMuneco } from "./muneco";
 
 const limita = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -85,7 +85,8 @@ function rollo() {
       const usados = [f.a.plano, f.b?.plano].filter((x): x is number => x !== undefined);
       for (const i of usados) { pedir(i); pedir(i + 1); }
       vids.forEach((v, i) => { if (!usados.includes(i) && !v.paused) v.pause(); });
-      for (const t of [f.a, f.b]) if (t) sincronizar(t.plano, t.t, quieto ? 0 : vel);
+      // `vel` es la del recorrido: cada vídeo va a su ritmo
+      for (const t of [f.a, f.b]) if (t) sincronizar(t.plano, t.t, quieto ? 0 : vel * ritmo(t.plano));
       const tex = (i: number) => (vids[i].readyState >= 2 ? texturas[i] : posters[i].image ? posters[i] : null);
       return { a: tex(f.a.plano), b: f.b ? tex(f.b.plano) : null };
     },
@@ -102,13 +103,16 @@ function rollo() {
 const FONDO_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const FONDO_FRAG = /* glsl */ `
   uniform sampler2D tA, tB;
-  uniform float uMezcla, uZA, uZB, uBorroso, uExp, uSat, uT;
+  uniform float uMezcla, uZA, uZB, uBorroso, uExp, uSat, uT, uGiro, uAspecto;
   uniform vec2 uCubre, uRes;
   varying vec2 vUv;
-  // a pantalla completa sin deformar (como object-fit: cover) y con zoom hacia el centro;
-  // al fundir, un poco de desenfoque radial: la cámara empuja a través del corte
+  // a pantalla completa sin deformar (como object-fit: cover), con zoom hacia el centro y girada un poco
+  // con él; con la velocidad y al fundir, desenfoque radial: la cámara empuja hacia delante
   vec3 muestra(sampler2D t, float z){
-    vec2 q = (vUv - 0.5) * uCubre / z + 0.5;
+    vec2 p = (vUv - 0.5) * vec2(uAspecto, 1.0);
+    float cg = cos(uGiro), sg = sin(uGiro);
+    p = vec2(cg * p.x - sg * p.y, sg * p.x + cg * p.y) / vec2(uAspecto, 1.0);
+    vec2 q = p * uCubre / z + 0.5;
     vec2 d = (q - 0.5) * uBorroso * 0.05;
     vec3 s = vec3(0.0);
     for (int i = 0; i < 6; i++) s += texture2D(t, q - d * float(i) / 5.0).rgb;
@@ -134,7 +138,7 @@ function lienzoFondo() {
     uniforms: {
       tA: { value: null }, tB: { value: null },
       uMezcla: { value: 0 }, uZA: { value: 1 }, uZB: { value: 1 }, uBorroso: { value: 0 },
-      uExp: { value: 1 }, uSat: { value: 1 }, uT: { value: 0 },
+      uExp: { value: 1 }, uSat: { value: 1 }, uT: { value: 0 }, uGiro: { value: 0 }, uAspecto: { value: 1 },
       uCubre: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) },
     },
     depthTest: false,
@@ -176,16 +180,17 @@ export async function montar(canvas: HTMLCanvasElement) {
     cubre = [Math.min(1, cam.aspect / ASPECTO_VIDEO), Math.min(1, ASPECTO_VIDEO / cam.aspect)];
     bg.mat.uniforms.uCubre.value.set(...cubre);
     bg.mat.uniforms.uRes.value.set(w / 1.6, h / 1.6);
+    bg.mat.uniforms.uAspecto.value = cam.aspect;
     // en vertical se ve solo el centro del plano: él se acerca al centro para no salirse
     kx = limita(cam.aspect / ASPECTO_VIDEO, 0.3, 1);
   };
   resize();
 
-  let ultimo: Fondo = fondo(0);
   return {
-    render(j: Juego, t: number, quieto = false) {
-      const f = (ultimo = fondo(j.tau));
-      const tex = videos.mover(f, j.vel, quieto);
+    /** Pinta el punto `tau` del recorrido, que avanza a `vel` (s/s); `t` es el reloj (s). */
+    render(tau: number, vel: number, t: number, quieto = false) {
+      const f: Fondo = fondo(tau, t);
+      const tex = videos.mover(f, vel, quieto);
       const u = bg.mat.uniforms;
       u.tA.value = tex.a ?? tex.b;
       u.tB.value = tex.b ?? tex.a;
@@ -197,6 +202,8 @@ export async function montar(canvas: HTMLCanvasElement) {
       u.uExp.value = f.exp;
       u.uSat.value = f.sat;
       u.uT.value = t;
+      u.uGiro.value = f.giro;
+      cam.rotation.z = f.giro; // el muñeco gira con el fondo
 
       // la luz del plano: cielo y suelo, la principal (casi siempre a contraluz) y un relleno desde la cámara
       const L = f.luz;
@@ -207,16 +214,8 @@ export async function montar(canvas: HTMLCanvasElement) {
       clave.color.setRGB(...L.clave);
       relleno.color.setRGB(...L.relleno);
 
-      fig.poner(estado(j), kx);
+      fig.poner(estado(tau, t), kx);
       renderer.render(escena, cam);
-    },
-    /** Dónde cae en pantalla (0–1 desde arriba a la izquierda) la marca de la zona `k`, si se ve ahora. */
-    marca(k: number): [number, number] | null {
-      const z = ZONAS[k], f = ultimo;
-      const toma = f.a.plano === z.plano ? f.a : f.b?.plano === z.plano ? f.b : null;
-      if (!toma) return null;
-      const x = (z.pin[0] - 0.5) * (toma.zoom / cubre[0]) + 0.5, y = (z.pin[1] - 0.5) * (toma.zoom / cubre[1]) + 0.5;
-      return x > 0.04 && x < 0.96 && y > 0.06 && y < 0.94 ? [x, y] : null;
     },
     parar: () => videos.parar(),
     resize,
@@ -231,4 +230,4 @@ export async function montar(canvas: HTMLCanvasElement) {
     },
   };
 }
-export type Juego3D = Awaited<ReturnType<typeof montar>>;
+export type Vuelo3D = Awaited<ReturnType<typeof montar>>;

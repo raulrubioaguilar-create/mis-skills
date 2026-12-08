@@ -1,10 +1,10 @@
 /*
 VOICE   primera persona, cansado y con gracia, como un cuaderno de un chaval de Queens
-IDEA    un juego: cruzar Nueva York de telaraña en telaraña; cada parada abre una parte de su vida
+IDEA    bajar es cruzar Nueva York de telaraña en telaraña; cada parada abre una parte de su vida
 PICTURE fotos reales a sangre, figura y traje de diseño propio dibujados en canvas
 COLOUR  noche #0b0d12, papel #f1ece3, marino #1f2a4d, rojo señal #d63028
 TYPE    Archivo estrecho para títulos, Reenie Beanie para notas, Mrs Saint Delafield para la firma
-LAYOUT  portada y juego a pantalla completa; cada capítulo se monta debajo al entrar en su zona
+LAYOUT  portada y ciudad fija a pantalla completa; cada capítulo se monta debajo al entrar en su zona
 */
 @import "tailwindcss";
 
@@ -1155,17 +1155,11 @@ button {
   display: none;
 }
 
-/* ---------- el juego de la ciudad ---------- */
+/* ---------- la ciudad: bajar es cruzarla colgado de una telaraña ---------- */
 .ciudad {
-  position: relative; /* no se queda pegada: los capítulos van debajo, no encima */
-  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  cursor: grab;
-}
-.ciudad:active {
-  cursor: grabbing;
 }
 .ciudad-poster {
   position: absolute;
@@ -1195,32 +1189,7 @@ button {
   from { transform: translate3d(0, 105%, 0); }
   to { transform: none; }
 }
-.juego-marca {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 3;
-  width: 64px;
-  height: 64px;
-  margin: -32px 0 0 -32px;
-  padding: 0;
-  border: 0;
-  background: none;
-  visibility: hidden;
-}
-.juego-marca-texto {
-  position: absolute;
-  left: 58px;
-  top: 19px;
-  white-space: nowrap;
-  padding: 4px 9px;
-  background: var(--papel);
-  color: var(--tinta);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.juego-ayuda {
+.ciudad-ayuda {
   position: absolute;
   left: 50%;
   bottom: calc(var(--franja) + 86px);
@@ -1239,11 +1208,23 @@ button {
   transition: opacity 0.4s, transform 0.4s;
   pointer-events: none;
 }
-.juego-ayuda.ver {
+.ciudad-ayuda.ver {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.juego-tarjeta {
+.ciudad-flecha {
+  display: inline-block;
+  margin-left: 10px;
+  animation: flecha 1.6s ease-in-out infinite;
+}
+@keyframes flecha {
+  0%, 100% { transform: none; }
+  50% { transform: translateY(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ciudad-flecha { animation: none; }
+}
+.ciudad-tarjeta {
   position: absolute;
   right: max(4vw, 18px);
   bottom: calc(var(--franja) + 92px);
@@ -1259,7 +1240,7 @@ button {
 @keyframes tarjeta {
   from { opacity: 0; transform: translateY(14px); }
 }
-.juego-lugar {
+.ciudad-lugar {
   margin: 0 0 6px;
   font-size: 13px;
   font-weight: 600;
@@ -1267,41 +1248,41 @@ button {
   text-transform: uppercase;
   color: var(--gris);
 }
-.juego-tarjeta h3 {
+.ciudad-tarjeta h3 {
   margin: 0 0 16px;
   font-size: clamp(38px, 4.4vw, 58px);
 }
-.juego-botones {
+.ciudad-botones {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.juego-botones button {
+.ciudad-botones button {
   min-height: 44px;
   padding: 0 18px;
   border: 2px solid var(--tinta);
   font-weight: 700;
   transition: transform 0.15s, background 0.15s, color 0.15s;
 }
-.juego-botones button:hover {
+.ciudad-botones button:hover {
   transform: translateY(-2px);
 }
-.juego-botones button:active {
+.ciudad-botones button:active {
   transform: translateY(1px);
 }
-.juego-entrar {
+.ciudad-entrar {
   background: var(--rojo);
   border-color: var(--rojo) !important;
   color: #fff;
 }
-.juego-seguir {
+.ciudad-seguir {
   background: none;
 }
-.juego-seguir:hover {
+.ciudad-seguir:hover {
   background: var(--tinta);
   color: var(--papel);
 }
-.juego-ruta {
+.ciudad-ruta {
   position: absolute;
   left: max(5vw, 26px);
   right: max(5vw, 26px);
@@ -1310,7 +1291,7 @@ button {
   height: 52px;
   cursor: auto;
 }
-.juego-ruta-linea {
+.ciudad-ruta-linea {
   position: absolute;
   left: 0;
   right: 0;
@@ -1318,23 +1299,23 @@ button {
   height: 2px;
   background: rgba(241, 236, 227, 0.28);
 }
-.juego-ruta-linea div {
+.ciudad-ruta-linea div {
   height: 100%;
   background: var(--rojo);
   transform-origin: 0 50%;
   transform: scaleX(var(--p, 0));
 }
-.juego-ruta ol {
+.ciudad-ruta ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.juego-ruta li {
+.ciudad-ruta li {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
 }
-.juego-ruta button {
+.ciudad-ruta button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1346,7 +1327,7 @@ button {
   background: none;
   color: var(--papel);
 }
-.juego-ruta-punto {
+.ciudad-ruta-punto {
   width: 14px;
   height: 14px;
   border-radius: 50%;
@@ -1354,18 +1335,14 @@ button {
   background: var(--noche);
   transition: transform 0.2s, background 0.2s;
 }
-.juego-ruta .hecha .juego-ruta-punto {
-  background: var(--rojo);
-  border-color: var(--rojo);
-}
-.juego-ruta button[aria-current] .juego-ruta-punto {
+.ciudad-ruta button[aria-current] .ciudad-ruta-punto {
   transform: scale(1.35);
   box-shadow: 0 0 0 5px rgba(214, 48, 40, 0.35);
 }
-.juego-ruta button:hover .juego-ruta-punto {
+.ciudad-ruta button:hover .ciudad-ruta-punto {
   transform: scale(1.25);
 }
-.juego-ruta-nombre {
+.ciudad-ruta-nombre {
   white-space: nowrap;
   font-size: 12px;
   font-weight: 700;
@@ -1374,10 +1351,10 @@ button {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
 }
 @media (max-width: 760px) {
-  .juego-ruta-nombre {
+  .ciudad-ruta-nombre {
     display: none;
   }
-  .juego-ruta button[aria-current] .juego-ruta-nombre {
+  .ciudad-ruta button[aria-current] .ciudad-ruta-nombre {
     display: block;
   }
 }
@@ -1407,10 +1384,10 @@ button {
   display: none; /* ya lo pinta el motor */
 }
 @media (max-width: 600px) {
-  .juego-tarjeta {
+  .ciudad-tarjeta {
     padding: 14px 16px 16px;
   }
-  .juego-tarjeta h3 {
+  .ciudad-tarjeta h3 {
     margin-bottom: 12px;
     font-size: 32px;
   }
