@@ -5,7 +5,7 @@ export type Cara = {
   cx: number; cy: number;
   ojoI: { x: number; y: number }; ojoD: { x: number; y: number };
   pecho: { x: number; y: number };
-  /** la cabeza con el pelo como una elipse: centro, rx en fracción del ancho y ry del alto */
+  /** el cráneo sin el pelo, como lo apretaría una máscara: centro, rx en fracción del ancho y ry del alto */
   cabeza: { x: number; y: number; rx: number; ry: number };
 };
 
@@ -69,8 +69,6 @@ export function muestra(c: Campo, x: number, y: number): number {
   return (d[k] * (1 - tx) + d[k + 1] * tx) * (1 - ty) + (d[k + c.w] * (1 - tx) + d[k + c.w + 1] * tx) * ty;
 }
 
-const ROJO = [214, 48, 40];
-const MASCARA = [186, 22, 32];
 const BRILLO = [200, 215, 255];
 const ruido = (x: number, y: number) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 1024 / 1024;
 /** distancia en píxeles a la línea entera más cercana de una coordenada v que cambia fw por píxel */
@@ -80,9 +78,9 @@ const cinta = (d: number, w: number) => 1 - smooth((d - w) / 1.2);
 const surco = (d: number, w: number) => Math.exp(-(((d - w * 2.4) / (w * 0.9)) ** 2));
 
 /**
- * Pinta la otra identidad sobre el retrato como tela de verdad: una máscara roja que tapa pelo y rasgos,
- * con la luz de la foto y el relieve de nariz y pómulos, ojos grandes de malla blanca, y un traje marino
- * acolchado con una costura roja y un diafragma en el pecho.
+ * Pinta la otra identidad sobre el retrato como tela de verdad: una máscara roja ceñida al cráneo y a la
+ * mandíbula (el pelo que no cabe desaparece), con la luz de la foto y el relieve de nariz y pómulos,
+ * ojos grandes de malla blanca, y un traje rojo con costados azules y un diafragma negro en el pecho.
  */
 export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -104,6 +102,9 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   const [p1, lp1, o1, lo1] = base.slice(1).map((m) => desenfocar(m, (sep * 0.1) / f));
   const [p2, lp2, o2, lo2] = base.slice(1).map((m) => desenfocar(m, (sep * 0.45) / f));
   const borde = desenfocar(base[0], (sep * 0.22) / f);
+  const piel = desenfocar(base[1], (sep * 0.06) / f);
+  const my0 = ((cara.ojoI.y + cara.ojoD.y) / 2) * h;
+  const tope = my0 + sep * 1.4; // bajo la boca ya no hay pelo: de ahí abajo manda el recorte de la foto
   const media = (l: Campo, n: Campo, x: number, y: number) => muestra(l, x, y) / Math.max(1e-3, muestra(n, x, y));
 
   // 2. de dónde viene la luz: la mejilla más iluminada, y siempre algo desde arriba
@@ -115,13 +116,28 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   const lz = Math.sqrt(1 - lx * lx - ly * ly);
   const hn = Math.hypot(lx, ly, lz + 1);
 
-  // 3. color propio de la tela: marino, con el diafragma de cámara en el pecho
-  ctx.fillStyle = "#1f2a4d";
+  // 3. color de la tela: rojo, costados azules desde las axilas y el diafragma de cámara en negro
+  ctx.fillStyle = "#b8161f";
   ctx.fillRect(0, 0, w, h);
   ctx.save();
   ctx.translate(cara.pecho.x * w, cara.pecho.y * h);
-  const r = sep * 0.34;
-  ctx.strokeStyle = "#d63028";
+  for (const k of [-1, 1]) {
+    const P = (x: number, y: number) => [k * x * sep, y * sep] as const;
+    ctx.beginPath();
+    // costado azul: nace en punta en la axila y se abre hacia la cintura, entre el pecho y el brazo
+    ctx.moveTo(...P(1.95, -0.25));
+    ctx.bezierCurveTo(...P(1.55, 1.2), ...P(1.1, 3.2), ...P(0.95, 6));
+    ctx.lineTo(...P(2.4, 6));
+    ctx.bezierCurveTo(...P(2.4, 3), ...P(2.25, 0.8), ...P(1.95, -0.25));
+    ctx.closePath();
+    ctx.fillStyle = "#213c84";
+    ctx.fill();
+    ctx.lineWidth = sep * 0.035; // ribete oscuro entre los dos colores
+    ctx.strokeStyle = "rgba(12,10,24,.75)";
+    ctx.stroke();
+  }
+  const r = sep * 0.55;
+  ctx.strokeStyle = "#141218";
   ctx.lineWidth = r * 0.16;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -174,9 +190,17 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       antB[x] = izB = b;
       antU[x] = izU = u;
 
-      // la cabeza se redondea como una capucha que tapa el pelo; el cuerpo sigue el recorte
+      // la máscara ciñe el cráneo y, por debajo de los ojos, la cara, las orejas y el cuello de la foto;
+      // el pelo que sobresale queda fuera (transparente). Bajo la barbilla manda el recorte del cuerpo
       const bA = muestra(borde, x, y);
-      const alfa = Math.max(foto[p + 3] / 255, smooth((bA * cab - 0.12) / 0.05));
+      const craneo = 1 - smooth(((Math.sqrt(q) - 1) * Math.min(rx, ry)) / 1.2 + 0.5);
+      // la cara de la foto por debajo de los ojos, sin orejas (una la tapa el pelo y quedaría a medias)
+      const lado = sep * (1.02 - 0.27 * Math.min(1, Math.max(0, (y - my) / (tope - my)))); // se estrecha hacia el cuello
+      const dentro = 1 - smooth((Math.abs(x - hx) - lado) / 2);
+      const rostro = y > my - sep * 0.2 ? smooth((muestra(piel, x, y) - 0.33) / 0.08) * dentro : 0;
+      // el cuello entero bajo la mandíbula, aunque esté en sombra
+      const cuello = y > my + sep * 1.1 ? (1 - smooth((Math.abs(x - hx) - sep * 0.72) / 2)) * foto[p + 3] / 255 : 0;
+      const alfa = y < tope ? Math.max(craneo, rostro, cuello) : foto[p + 3] / 255;
       if (alfa < 0.004) {
         o[p + 3] = 0;
         continue;
@@ -206,17 +230,12 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const mp = media(lp2, p2, x, y), mo = media(lo2, o2, x, y);
       const rp = sp > 0.02 ? (muestra(lp1, x, y) / sp - mp) / (mp + 0.15) : 0;
       const ro = so > 0.02 ? (muestra(lo1, x, y) / so - mo) / (mo + 0.15) : 0;
-      const rel = (sp * rp + so * ro * (0.3 + 0.9 * (1 - cab))) / Math.max(1e-3, sp + so);
+      const rel = (sp * rp + so * ro * (0.08 + 1.1 * (1 - cab))) / Math.max(1e-3, sp + so); // sin rizos bajo la tela
       luz *= 1 + Math.max(-0.7, Math.min(0.7, rel));
 
-      // la máscara es roja hasta la mandíbula; el cuello y el cuerpo, marinos
-      const roja = Math.max(1 - smooth((q - 1) / 0.03), 1 - smooth((y - hy - ry * 0.55) / (2 * g)));
-
-      // costuras: una central de la coronilla al pecho, roja en el cuerpo; el cuerpo lleva
-      // un acolchado de rombos del mismo marino
+      // costuras: una central de la coronilla al pecho; el cuerpo lleva un acolchado de rombos
       const dl = cab < 0.7 ? Math.min(enPx(a, fa), enPx(b, fb)) : 1e9;
       const dc = Math.abs(u) / Math.max(1e-4, fu);
-      const rib = cinta(dc, ancho * 0.7);
       const lomo = Math.max(cinta(dl, ancho) * (1 - cab), cinta(dc, ancho * 1.6));
       const hondo = Math.max(surco(dl, ancho) * (1 - cab), surco(dc, ancho * 1.6));
       const relleno = 0.9 + 0.12 * Math.min(1, dl / (paso * 0.2)); // cada rombo se abomba
@@ -228,9 +247,7 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       const ndh = Math.max(0, (nx * lx + ny * ly + nz * (lz + 1)) / hn);
       const brillo = cab * (0.16 * ndh ** 8 + 0.08 * (1 - nz) ** 3) + 0.12 * smooth((luz - 0.9) / 0.4);
       for (let j = 0; j < 3; j++) {
-        const tela = o[p + j] + (MASCARA[j] - o[p + j]) * roja;
-        const alb = tela + (ROJO[j] - tela) * rib * (1 - roja);
-        o[p + j] = alb * k + brillo * BRILLO[j];
+        o[p + j] = o[p + j] * k + brillo * BRILLO[j];
       }
       o[p + 3] = alfa * 255;
     }
@@ -240,7 +257,7 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   // 5. ojos grandes de malla blanca, anchos hasta las sienes, con un filo oscuro fino
   const giro = Math.atan2((cara.ojoD.y - cara.ojoI.y) * h, sep);
   const forma = (k: number) => {
-    const P = (x: number, y: number) => [k * x * sep * 1.12, y * sep * 1.12] as const;
+    const P = (x: number, y: number) => [k * x * sep * 1.05, y * sep * 1.05] as const;
     ctx.beginPath();
     ctx.moveTo(...P(0.12, 0.13)); // la punta de dentro baja hacia la nariz
     ctx.bezierCurveTo(...P(0.08, -0.3), ...P(0.6, -0.54), ...P(1.04, -0.25));
@@ -254,6 +271,7 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   pc.fillRect(0, 0, 1, 1);
   const malla = ctx.createPattern(punto, "repeat")!;
   ctx.save();
+  ctx.globalCompositeOperation = "source-atop"; // los ojos no se salen del borde de la cabeza
   ctx.translate(mx, my);
   ctx.rotate(giro);
   for (const k of [-1, 1]) {

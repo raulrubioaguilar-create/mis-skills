@@ -28,7 +28,7 @@ export const RETRATO = {
   w: 1714,
   h: 2576,
   // centro de la cara, ojos y pecho en 0–1, ajustados a mano sobre esta foto
-  cara: { cx: 0.432, cy: 0.292, ojoI: { x: 0.368, y: 0.262 }, ojoD: { x: 0.497, y: 0.27 }, pecho: { x: 0.37, y: 0.56 }, cabeza: { x: 0.44, y: 0.225, rx: 0.21, ry: 0.17 } },
+  cara: { cx: 0.432, cy: 0.292, ojoI: { x: 0.368, y: 0.262 }, ojoD: { x: 0.497, y: 0.27 }, pecho: { x: 0.42, y: 0.56 }, cabeza: { x: 0.425, y: 0.25, rx: 0.15, ry: 0.128 } },
 };
 
 export const CAPITULOS = [
@@ -158,7 +158,7 @@ export const FOTOS: Foto[] = [
 /** El mismo retrato dos veces: de día tal cual, de noche con el traje pintado encima. */
 export const DOBLE = {
   sin: { alt: "Peter Parker sin máscara", hora: "Martes, 16:10", que: "Examen de química. Me sé la mitad." },
-  con: { alt: "El mismo retrato con la máscara roja y el traje marino puestos", hora: "Martes, 23:40", que: "Tres robos, un gato en un árbol y un chiste malo." },
+  con: { alt: "El mismo retrato con la máscara y el traje rojo y azul puestos", hora: "Martes, 23:40", que: "Tres robos, un gato en un árbol y un chiste malo." },
 };
 
 export type Variante = "casero" | "neopreno" | "nocturno" | "visor" | "invierno" | "ahora";

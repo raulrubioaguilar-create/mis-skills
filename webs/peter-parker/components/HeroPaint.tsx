@@ -24,6 +24,9 @@ export default function HeroPaint() {
     let traje: HTMLCanvasElement | null = null;
     const mascara = document.createElement("canvas");
     const m = mascara.getContext("2d")!;
+    // la foto también se pinta en el lienzo: donde hay máscara se borra, y el pelo que no cabe desaparece
+    const resto = document.createElement("canvas");
+    const rc = resto.getContext("2d")!;
     const ctx = cv.getContext("2d")!;
     let raf = 0;
     let ultimoTrazo = 0;
@@ -35,6 +38,8 @@ export default function HeroPaint() {
     const construir = () => {
       if (!cv.width || traje || document.documentElement.dataset.intro !== "fin") return;
       traje = buildSuit(img, CARA, cv.width, cv.height);
+      resto.width = cv.width;
+      resto.height = cv.height;
       if (quieto) pintarQuieto();
       else dibujar();
     };
@@ -50,17 +55,29 @@ export default function HeroPaint() {
       mascara.width = Math.round(w / 2);
       mascara.height = Math.round(h / 2);
       traje = null;
+      img.style.visibility = "";
       construir();
     };
 
     const dibujar = () => {
       if (!traje) return;
-      ctx.globalCompositeOperation = "source-over";
-      ctx.clearRect(0, 0, cv.width, cv.height);
+      rc.globalCompositeOperation = "copy";
+      rc.drawImage(img, 0, 0, cv.width, cv.height);
+      rc.globalCompositeOperation = "destination-out";
+      rc.drawImage(mascara, 0, 0, cv.width, cv.height);
+      ctx.globalCompositeOperation = "copy";
       ctx.drawImage(traje, 0, 0);
       ctx.globalCompositeOperation = "destination-in";
       ctx.drawImage(mascara, 0, 0, cv.width, cv.height);
       ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(resto, 0, 0);
+      img.style.visibility = "hidden";
+    };
+    // sin máscara vuelve la foto de verdad, a su resolución
+    const limpiar = () => {
+      m.clearRect(0, 0, mascara.width, mascara.height);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      img.style.visibility = "";
     };
 
     const pintarQuieto = () => {
@@ -68,7 +85,8 @@ export default function HeroPaint() {
       m.fillStyle = "#fff";
       if (modoQuieto === 2) m.fillRect(0, 0, mascara.width, mascara.height);
       if (modoQuieto === 1) m.fillRect(CARA.cx * mascara.width, 0, mascara.width, mascara.height);
-      dibujar();
+      if (modoQuieto) dibujar();
+      else limpiar();
     };
 
     // pincel de cerdas: varios sellos con variación, más gordo cuanto más rápido
@@ -125,9 +143,9 @@ export default function HeroPaint() {
         m.fillRect(0, 0, mascara.width, mascara.height);
         m.globalCompositeOperation = "source-over";
       }
-      if (quietoDesde > 2200) m.clearRect(0, 0, mascara.width, mascara.height);
+      if (quietoDesde > 2200) return limpiar();
       if (visible) dibujar();
-      if (quietoDesde <= 2200) raf = requestAnimationFrame(bucle);
+      raf = requestAnimationFrame(bucle);
     };
 
     const mover = (e: PointerEvent) => {
@@ -179,6 +197,7 @@ export default function HeroPaint() {
     else window.addEventListener("intro:fin", arrancar, { once: true });
     return () => {
       cancelAnimationFrame(raf);
+      img.style.visibility = "";
       io.disconnect();
       ro.disconnect();
       img.removeEventListener("load", preparar);
