@@ -43,26 +43,6 @@ export const CAPITULOS = [
 const VENTANA = { src: "img/cuarto-ventana.webp", w: 2000, h: 3000, alt: "Mi escritorio junto a la ventana, con el flexo encendido al anochecer" };
 const CAMA = { src: "img/cuarto-cama.webp", w: 2560, h: 1706, alt: "Mi cama sin hacer, con el portátil encima y la mochila en el suelo" };
 
-export const EDIFICIO: Plano[] = [
-  {
-    src: "img/fachada.webp", w: 2400, h: 3205,
-    alt: "Fachada de ladrillo con escalera de incendios; una ventana con luz naranja",
-    desde: { x: 0.5, y: 0.62, zoom: 1 }, hasta: { x: 0.42, y: 0.36, zoom: 1.7 },
-    titulo: "Queens, 4.º piso",
-    texto: "La ventana con luz es la mía. La escalera de incendios también, más o menos.",
-    hotspot: { x: 0.405, y: 0.335, label: "Entrar por mi ventana", destino: "@1" },
-    salida: { x: 0.405, y: 0.335 },
-  },
-  {
-    ...VENTANA, entrada: "zoom",
-    desde: { x: 0.52, y: 0.4, zoom: 1.35 }, hasta: { x: 0.5, y: 0.32, zoom: 1.05 },
-    titulo: "Mi ventana",
-    texto: "Desde aquí se ve medio barrio. La otra mitad, desde el tejado.",
-    hotspot: { x: 0.47, y: 0.3, label: "Salir por la ventana", destino: "barrio" },
-    salida: { x: 0.45, y: 0.3 },
-  },
-];
-
 export const ESCRITORIO: Plano[] = [
   {
     ...VENTANA,

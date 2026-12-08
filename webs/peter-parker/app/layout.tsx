@@ -6,10 +6,10 @@ import Chrome from "@/components/Chrome";
 
 export const metadata: Metadata = {
   title: "Peter Parker — Queens, NY",
-  description: "La web personal de Peter Parker: su cuarto, su barrio de noche, sus fotos, sus trajes y una tienda de exposición. Ejercicio de diseño sin fines comerciales.",
+  description: "La web personal de Peter Parker: un juego para cruzar Nueva York de telaraña en telaraña, sus fotos, sus trajes y una tienda de exposición. Ejercicio de diseño sin fines comerciales.",
   other: {
     "claude:search":
-      "Web personal de un personaje que se recorre como una película: el scroll mueve la cámara por un edificio de Queens y su cuarto, y cruza una Nueva York en 3D al anochecer detrás de un muñeco enmascarado que se balancea entre los rascacielos, pasa el puente y el instituto y vuelve a casa por la ventana. Portada con un retrato sobre el que se pinta una máscara con el ratón, galería de fotos en 3D, máscaras de diseño propio y una tienda de exposición. Estilo cine, rojo y marino.",
+      "Web personal de un personaje que se recorre jugando: sobre vídeo real de Nueva York, mantienes pulsado para que un muñeco enmascarado lance la telaraña y se balancee de calle en calle, del Midtown al puente de Brooklyn y a su barrio en Queens, hasta entrar por la ventana de su cuarto. En cada parada se abre una parte de la web: sus fotos, su doble vida, sus trajes y una tienda de exposición. Portada con un retrato sobre el que se pinta una máscara con el ratón. Estilo cine, rojo y marino.",
   },
 };
 

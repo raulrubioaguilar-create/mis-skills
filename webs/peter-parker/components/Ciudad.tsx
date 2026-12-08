@@ -1,144 +1,251 @@
 "use client";
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { smooth } from "@/lib/timeline";
+import { useEffect, useRef, useState } from "react";
+import { CASA, INICIO, PLANOS, TOTAL, ZONAS, enLaZona, inicial, irA, paso, tauZona, type Juego } from "@/lib/juego";
 import { reducido } from "./Motor";
-import type { Pelicula3D } from "./pelicula3d";
+import type { Juego3D } from "./juego3d";
 
-// el texto que aparece por el camino, uno por plano (en tramos del recorrido, 0–1)
+// lo que dice al entrar en cada plano
 const TEXTOS = [
-  { de: 0.03, a: 0.15, lineas: ["Nueva York", "no duerme.", "Yo tampoco."] },
-  { de: 0.3, a: 0.42, lineas: ["Abajo,", "el tráfico.", "Arriba, yo."] },
-  { de: 0.5, a: 0.62, lineas: ["El puente,", "mi atajo", "a casa."] },
-  { de: 0.72, a: 0.82, lineas: ["Queens.", "Mañana,", "examen."] },
-  { de: 0.865, a: 0.94, lineas: ["Volver", "antes que", "la tía May."] },
+  ["Nueva York", "no duerme.", "Yo tampoco."],
+  ["Abajo,", "el tráfico.", "Arriba, yo."],
+  ["El puente,", "mi atajo", "a casa."],
+  ["Queens.", "Mañana,", "examen."],
+  ["Volver", "antes que", "la tía May."],
 ];
-// con movimiento reducido, planos fijos (uno por texto) en vez de vuelo continuo
-const PARADAS = TEXTOS.map((t) => (t.de + t.a) / 2);
-const rango = (q: number, a: number, b: number) => smooth((q - a) / (b - a));
+const plano = (tau: number) => INICIO.reduce((i, t0, k) => (tau >= t0 ? k : i), 0);
 
-type Props = { desde: string; hasta: string };
+type Props = {
+  /** Abre el capítulo de la zona `k` (lo monta debajo y baja hasta él). */
+  onEntrar: (k: number) => void;
+  /** Hay un capítulo abierto debajo: la rueda vuelve a ser scroll. */
+  abierto: boolean;
+};
 
-export default function Ciudad({ desde, hasta }: Props) {
+/**
+ * La ciudad es un juego: mantener pulsado (ratón, dedo, espacio o rueda) lanza la telaraña y le balancea;
+ * soltar le suelta. Cuanto más rápido va, más rápido corre el vídeo real de fondo. En cada zona frena,
+ * se queda colgado y deja entrar a su capítulo.
+ */
+export default function Ciudad({ onEntrar, abierto }: Props) {
   const sec = useRef<HTMLElement>(null);
-  const pista = useRef<HTMLDivElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
-  const velo = useRef<HTMLDivElement>(null);
-  const textos = useRef<(HTMLDivElement | null)[]>([]);
+  const barra = useRef<HTMLDivElement>(null);
+  const marca = useRef<HTMLButtonElement>(null);
+  const juego = useRef<Juego>(inicial());
+  const abiertoRef = useRef(abierto);
+  abiertoRef.current = abierto;
+  const [zona, setZona] = useState<number | null>(null);
+  const [proxima, setProxima] = useState(0);
+  const [texto, setTexto] = useState<number | null>(null);
+  const [ayuda, setAyuda] = useState<"empieza" | "red" | null>("empieza");
+  const [estado, setEstado] = useState<"cargando" | "listo" | "sin-3d">("cargando");
+  const [quieto, setQuieto] = useState(false);
+  const pintarRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const el = sec.current!;
-    const quieto = reducido();
+    const sinMovimiento = reducido();
+    setQuieto(sinMovimiento);
+    if (sinMovimiento) juego.current = enLaZona(0);
     const t0 = performance.now();
-    let motor: Pelicula3D | null = null;
-    let cargando = false, visible = false, raf = 0, objetivo = 0, actual = 0;
+    let motor: Juego3D | null = null, cargando = false, visible = false, raf = 0, antes = 0;
+    let pulsado = false, rueda = 0, hasta = 0, planoVisto = -1, desdePlano = 0;
+    let vistos = { zona: -2, proxima: -1, plano: -1, ayuda: "" };
 
-    const letreros = (p: number) =>
-      TEXTOS.forEach((t, j) => {
-        const box = textos.current[j];
-        if (!box) return;
-        const q = (p - t.de) / (t.a - t.de);
-        const activo = q >= 0 && q < 1;
-        box.style.visibility = activo ? "visible" : "hidden";
-        if (!activo) return;
-        const salida = rango(q, 0.84, 1);
-        box.querySelectorAll<HTMLElement>(".cine-linea").forEach((ln, n) => {
-          const d = n * 0.06;
-          const banda = ln.firstElementChild as HTMLElement;
-          const palabra = ln.lastElementChild as HTMLElement;
-          const entra = rango(q, d, 0.16 + d);
-          const sale = rango(q, 0.14 + d, 0.3 + d);
-          banda.style.transformOrigin = sale > 0 ? "100% 50%" : "0% 50%";
-          banda.style.transform = `scaleX(${sale > 0 ? 1 - sale : entra})`;
-          const txt = quieto ? 1 : rango(q, 0.12 + d, 0.28 + d);
-          palabra.style.transform = `translate3d(0, ${(1 - txt) * 105 - salida * 105}%, 0)`;
-          palabra.style.opacity = quieto ? String(1 - salida) : "1";
-        });
-      });
-
-    const pintar = () => {
+    const pintar = (ahora: number) => {
       raf = 0;
-      if (!visible) return;
-      if (quieto) actual = objetivo < 0.03 || objetivo > 0.96 ? objetivo : PARADAS.reduce((a, b) => (Math.abs(b - objetivo) < Math.abs(a - objetivo) ? b : a));
-      else {
-        actual += (objetivo - actual) * 0.12;
-        if (Math.abs(objetivo - actual) < 1e-5) actual = objetivo;
+      if (!visible) { motor?.parar(); return; }
+      const dt = antes ? Math.min(0.05, (ahora - antes) / 1000) : 0;
+      antes = ahora;
+      let j = juego.current;
+      if (!sinMovimiento && motor) j = juego.current = paso(j, dt, pulsado || ahora < rueda);
+      motor?.render(j, (ahora - t0) / 1000, sinMovimiento);
+
+      // el interfaz: barra de ruta y marca de la próxima zona (a mano, sin pasar por React en cada fotograma)
+      barra.current?.style.setProperty("--p", String(j.tau / TOTAL));
+      const k = j.enZona ?? Math.min(j.siguiente, ZONAS.length - 1);
+      const m = motor && (j.enZona !== null || tauZona(k) - j.tau < 6) ? motor.marca(k) : null;
+      const b = marca.current;
+      if (b) {
+        b.style.visibility = m ? "visible" : "hidden";
+        if (m) b.style.transform = `translate3d(${m[0] * el.clientWidth}px, ${m[1] * el.clientHeight}px, 0)`;
       }
-      // #depurar: las pruebas fijan el punto y la cámara desde fuera
-      const d = location.hash === "#depurar" ? (window as unknown as { __depurar?: { p: number } }).__depurar : undefined;
-      if (d) actual = d.p;
-      motor?.render(actual, quieto ? 0 : (performance.now() - t0) / 1000);
-      // funde desde el color de la sección anterior y, al cruzar su ventana, al de la siguiente
-      const v = velo.current!;
-      v.style.background = actual < 0.5 ? desde : hasta;
-      v.style.opacity = String(actual < 0.5 ? 1 - smooth(actual / 0.025) : smooth((actual - 0.975) / 0.022));
-      letreros(actual);
-      raf = requestAnimationFrame(pintar);
+
+      // y lo que cambia poco, por React
+      // el texto de cada plano, unos segundos al entrar en él
+      const pl = plano(j.tau);
+      if (pl !== planoVisto) { planoVisto = pl; desdePlano = ahora; }
+      const verTexto = j.enZona === null && ahora - desdePlano < 4200 ? pl : -1;
+      const ay = j.red ? "red" : j.balanceos < 2 && j.enZona === null ? "empieza" : "";
+      if (vistos.zona !== (j.enZona ?? -1)) setZona(j.enZona);
+      if (vistos.proxima !== k) setProxima(k);
+      if (vistos.plano !== verTexto) setTexto(verTexto < 0 ? null : verTexto);
+      if (vistos.ayuda !== ay) setAyuda((ay || null) as typeof ayuda);
+      vistos = { zona: j.enZona ?? -1, proxima: k, plano: verTexto, ayuda: ay };
+      // con movimiento reducido no hay física: solo se pinta un rato tras cada cambio (lo que tarda el vídeo en saltar)
+      if (!sinMovimiento || ahora < hasta) raf = requestAnimationFrame(pintar);
     };
-    const despertar = () => { if (visible && !raf) raf = requestAnimationFrame(pintar); };
+    const despertar = () => {
+      hasta = performance.now() + 3000;
+      if (visible && !raf) { antes = 0; raf = requestAnimationFrame(pintar); }
+    };
+    pintarRef.current = despertar;
+
+    // #depurar: las pruebas mueven el juego desde fuera
+    if (location.hash === "#depurar")
+      Object.assign(window, { __juego: { get: () => juego.current, poner: (x: Juego) => { juego.current = x; despertar(); }, enLaZona, irA, inicial } });
 
     const cerca = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting || motor || cargando) return;
       cargando = true;
-      import("./pelicula3d")
-        .then(({ montar }) => {
-          motor = montar(lienzo.current!, despertar);
+      import("./juego3d")
+        .then(({ montar }) => montar(lienzo.current!))
+        .then((m) => {
+          motor = m;
+          setEstado("listo");
           despertar();
         })
-        .catch(() => el.classList.add("sin-3d")); // sin WebGL: se queda el color y los textos
-    }, { rootMargin: "150% 0px" });
+        .catch(() => setEstado("sin-3d")); // sin WebGL: quedan el póster y la ruta
+    }, { rootMargin: "100% 0px" });
     cerca.observe(el);
-    const enVista = new IntersectionObserver(([e]) => { visible = e.isIntersecting; despertar(); });
+    const enVista = new IntersectionObserver(([e]) => { visible = e.isIntersecting; despertar(); }, { threshold: 0.01 });
     enVista.observe(el);
-    const medida = new ResizeObserver(() => motor?.resize());
+    const medida = new ResizeObserver(() => { motor?.resize(); despertar(); });
     medida.observe(lienzo.current!);
 
-    const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: pista.current,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate: (st) => { objetivo = st.progress; despertar(); },
-        onToggle: (st) => el.classList.toggle("activa", st.isActive),
-        onRefresh: (st) => { actual = objetivo = st.progress; despertar(); },
-      });
-    }, el);
+    // mantener pulsado: ratón o dedo sobre la escena (no sobre sus botones), espacio, o la rueda hacia abajo
+    const jugable = () => Math.abs(el.getBoundingClientRect().top) < 8 && !document.querySelector("dialog[open]");
+    const pulsar = (e: PointerEvent) => {
+      if (e.button > 0 || (e.target as HTMLElement).closest("button, a, .juego-tarjeta, .juego-ruta")) return;
+      pulsado = true;
+      el.setPointerCapture?.(e.pointerId);
+    };
+    const soltar = () => { pulsado = false; };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !jugable() || (e.target as HTMLElement).closest("button, a, input, textarea")) return;
+      e.preventDefault();
+      pulsado = e.type === "keydown";
+    };
+    const girar = (e: WheelEvent) => {
+      if (abiertoRef.current || e.deltaY <= 0 || !jugable()) return;
+      rueda = performance.now() + 260;
+    };
+    if (!sinMovimiento) {
+      el.addEventListener("pointerdown", pulsar);
+      el.addEventListener("pointerup", soltar);
+      el.addEventListener("pointercancel", soltar);
+      window.addEventListener("keydown", tecla);
+      window.addEventListener("keyup", tecla);
+      window.addEventListener("wheel", girar, { passive: true });
+      window.addEventListener("blur", soltar);
+    }
+    const aZona = (e: Event) => { juego.current = enLaZona((e as CustomEvent<number>).detail); despertar(); };
+    const reiniciar = () => { juego.current = sinMovimiento ? enLaZona(0) : inicial(); despertar(); };
+    window.addEventListener("pp:zona", aZona);
+    window.addEventListener("pp:reiniciar", reiniciar);
 
     return () => {
       cancelAnimationFrame(raf);
       cerca.disconnect();
       enVista.disconnect();
       medida.disconnect();
-      ctx.revert();
+      el.removeEventListener("pointerdown", pulsar);
+      el.removeEventListener("pointerup", soltar);
+      el.removeEventListener("pointercancel", soltar);
+      window.removeEventListener("keydown", tecla);
+      window.removeEventListener("keyup", tecla);
+      window.removeEventListener("wheel", girar);
+      window.removeEventListener("blur", soltar);
+      window.removeEventListener("pp:zona", aZona);
+      window.removeEventListener("pp:reiniciar", reiniciar);
       motor?.destroy();
     };
-  }, [desde, hasta]);
+  }, []);
 
+  /** Ir a una zona desde la ruta: balanceándose (o directo con movimiento reducido). */
+  const ir = (k: number) => {
+    juego.current = quieto ? enLaZona(k) : irA(juego.current, k);
+    pintarRef.current();
+  };
+  const seguir = () => {
+    const j = juego.current;
+    if (j.enZona === CASA) {
+      juego.current = quieto ? enLaZona(0) : inicial();
+    } else if (quieto && j.enZona !== null) juego.current = enLaZona(j.enZona + 1);
+    else juego.current = { ...j, enZona: null }; // pulsar le vuelve a lanzar
+    pintarRef.current();
+  };
+
+  const z = zona === null ? null : ZONAS[zona];
   return (
-    <div ref={pista} className="pista" style={{ height: "calc(1100vh + 100svh)" }}>
-      <section ref={sec} id="barrio" data-capitulo="edificio" className="escena ciudad" style={{ background: desde }} aria-label="Mi barrio: cruzando Nueva York colgado de una telaraña">
-        <h2 className="sr-only">Mi barrio</h2>
-        <p className="sr-only">
-          Nueva York de verdad, del anochecer a la noche: caigo entre los rascacielos de Midtown, me tiro de cabeza
-          hacia las calles, cruzo el puente de Brooklyn de cable en cable, salto por encima de mi barrio a contraluz
-          y entro en mi cuarto por la ventana.
-        </p>
-        <canvas ref={lienzo} className="escena-lienzo" aria-hidden />
-        {TEXTOS.map((t, j) => (
-          <div key={j} ref={(r) => { textos.current[j] = r; }} className="cine-texto" aria-hidden>
-            {t.lineas.map((ln, n) => (
-              <span key={n} className="cine-linea">
-                <span className={`cine-banda ${n % 2 ? "marina" : ""}`} />
-                <span className="cine-palabra f-display">{ln}</span>
-              </span>
-            ))}
+    <section ref={sec} id="edificio" data-capitulo="edificio" className={`escena ciudad ${estado}`} aria-label="Mi barrio: cruzando Nueva York colgado de una telaraña">
+      <h2 className="sr-only">Mi barrio</h2>
+      <p className="sr-only">
+        Un juego sobre vídeo real de Nueva York: mantén pulsado para lanzar la telaraña y balancearte de calle en
+        calle, suelta para saltar. Por el camino hay cinco sitios; al llegar a cada uno puedes entrar. También
+        puedes ir directo con los botones de la ruta.
+      </p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="ciudad-poster" src={`img/ciudad/${PLANOS[0].id}.webp`} alt="" aria-hidden draggable={false} />
+      <canvas ref={lienzo} className="escena-lienzo" aria-hidden />
+
+      {TEXTOS.map((lineas, j) => (
+        <div key={j} className={`cine-texto ${texto === j ? "activo" : ""}`} aria-hidden>
+          {lineas.map((ln, n) => (
+            <span key={n} className="cine-linea" style={{ "--n": n } as React.CSSProperties}>
+              <span className={`cine-banda ${n % 2 ? "marina" : ""}`} />
+              <span className="cine-palabra f-display">{ln}</span>
+            </span>
+          ))}
+        </div>
+      ))}
+
+      <button ref={marca} className="juego-marca" onClick={() => (zona === proxima ? onEntrar(proxima) : ir(proxima))} aria-label={`${zona === proxima ? "Entrar" : "Ir"}: ${ZONAS[proxima].titulo}`} tabIndex={-1}>
+        <span className="hotspot-anillo" aria-hidden />
+        <span className="juego-marca-texto">{ZONAS[proxima].titulo}</span>
+      </button>
+
+      <p className={`juego-ayuda ${ayuda && !z ? "ver" : ""}`} aria-live="polite">
+        {estado === "cargando" ? "Cargando la ciudad…" : quieto ? "Elige un sitio en la ruta" : ayuda === "red" ? "¡Pulsa para volver a lanzar la telaraña!" : (
+          <>
+            <span className="solo-raton">Mantén pulsado (o la barra espaciadora) para lanzar la telaraña. Suelta para saltar.</span>
+            <span className="solo-dedo">Mantén el dedo para lanzar la telaraña. Suelta para saltar.</span>
+          </>
+        )}
+      </p>
+
+      {z && (
+        <div className="juego-tarjeta" role="group" aria-label={`Has llegado: ${z.titulo}`} key={zona}>
+          <p className="juego-lugar">{z.lugar}</p>
+          <h3 className="f-display">{z.titulo}</h3>
+          <div className="juego-botones">
+            <button className="juego-entrar" onClick={() => onEntrar(zona!)} autoFocus={false}>Entrar</button>
+            <button className="juego-seguir" onClick={seguir}>{zona === CASA ? "Otra vuelta" : quieto ? "Siguiente sitio" : (
+              <>
+                <span className="solo-raton">Seguir balanceándome</span>
+                <span className="solo-dedo">Seguir</span>
+              </>
+            )}</button>
           </div>
-        ))}
-        <div className="franja franja-arriba" aria-hidden />
-        <div className="franja franja-abajo" aria-hidden />
-        <div ref={velo} className="escena-velo" style={{ background: desde, opacity: 1 }} aria-hidden />
-      </section>
-    </div>
+        </div>
+      )}
+
+      <nav ref={barra} className="juego-ruta" aria-label="La ruta">
+        <div className="juego-ruta-linea" aria-hidden><div /></div>
+        <ol>
+          {ZONAS.map((zz, k) => (
+            <li key={zz.id} style={{ left: `${(tauZona(k) / TOTAL) * 100}%` }}>
+              <button onClick={() => (zona === k ? onEntrar(k) : ir(k))} aria-current={zona === k ? "location" : undefined} className={k < proxima || zona === k ? "hecha" : ""}>
+                <span className="juego-ruta-punto" aria-hidden />
+                <span className="juego-ruta-nombre">{zz.titulo}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <div className="franja franja-arriba" aria-hidden />
+      <div className="franja franja-abajo" aria-hidden />
+    </section>
   );
 }

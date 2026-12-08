@@ -1,0 +1,234 @@
+// El motor del juego de la ciudad: de fondo, los vídeos reales (cinco planos que se funden con un empujón
+// de cámara) y, delante, el muñeco 3D con su telaraña. El vídeo va a la velocidad que lleva él. Se carga
+// aparte (import dinámico) y no tiene bucle propio: quien lo monta llama a render(j, t) en cada fotograma.
+import * as THREE from "three";
+import { FOV } from "@/lib/pelicula";
+import { PLANOS, ZONAS, estado, fondo, type Fondo, type Juego } from "@/lib/juego";
+import { cargarMuneco } from "./muneco";
+
+const limita = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const ASPECTO_VIDEO = 16 / 9;
+
+// ---------- los vídeos ----------
+
+/**
+ * Un <video> por plano. Solo se descargan el plano en el que está y el siguiente; mientras un vídeo no
+ * tiene imagen se ve su póster (el fotograma de su zona). Si el servidor no deja leerlo a trozos (y no
+ * se puede saltar dentro), se baja entero y se reproduce desde la memoria.
+ */
+function rollo() {
+  const enteros: string[] = [];
+  const vids = PLANOS.map((p) => {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "none";
+    v.disableRemotePlayback = true;
+    const url = `video/${p.id}.mp4`;
+    let entero = false;
+    const bajarEntero = () => {
+      if (entero) return;
+      entero = true;
+      fetch(url)
+        .then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+        .then((b) => {
+          const u = URL.createObjectURL(b);
+          enteros.push(u);
+          v.src = u;
+          v.load();
+        })
+        .catch(() => {}); // sin vídeo se queda el póster
+    };
+    v.addEventListener("error", bajarEntero);
+    v.addEventListener("loadedmetadata", () => { if (!entero && v.seekable.length === 0) bajarEntero(); });
+    return Object.assign(v, { _url: url });
+  });
+  const pedir = (i: number) => {
+    const v = vids[i];
+    if (!v || v.preload === "auto") return;
+    v.preload = "auto";
+    if (!v.src) v.src = v._url;
+  };
+  const texturas = vids.map((v) => {
+    const t = new THREE.VideoTexture(v);
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = false;
+    return t;
+  });
+  const carga = new THREE.TextureLoader();
+  const posters = PLANOS.map((p) => {
+    const t = carga.load(`img/ciudad/${p.id}.webp`);
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = false;
+    return t;
+  });
+
+  /** Lleva el vídeo `i` al segundo `t` a la velocidad `vel`: acelera o frena un poco para no desfasarse. */
+  const sincronizar = (i: number, t: number, vel: number) => {
+    const v = vids[i];
+    if (v.readyState < 1) return;
+    const d = t - v.currentTime;
+    if (vel < 0.05) {
+      if (!v.paused) v.pause();
+      if (Math.abs(d) > 0.05 && !v.seeking) v.currentTime = t;
+      return;
+    }
+    if (Math.abs(d) > 0.8 && !v.seeking) v.currentTime = t; // un salto (otra zona, otro plano)
+    const r = limita(vel + d * 1.2, 0.25, 4);
+    if (Math.abs(v.playbackRate - r) > 0.03) v.playbackRate = r;
+    if (v.paused) v.play().catch(() => {});
+  };
+
+  return {
+    /** Pone en marcha lo que se ve, pide lo siguiente y para lo demás. Devuelve la textura de cada toma. */
+    mover(f: Fondo, vel: number, quieto: boolean) {
+      const usados = [f.a.plano, f.b?.plano].filter((x): x is number => x !== undefined);
+      for (const i of usados) { pedir(i); pedir(i + 1); }
+      vids.forEach((v, i) => { if (!usados.includes(i) && !v.paused) v.pause(); });
+      for (const t of [f.a, f.b]) if (t) sincronizar(t.plano, t.t, quieto ? 0 : vel);
+      const tex = (i: number) => (vids[i].readyState >= 2 ? texturas[i] : posters[i].image ? posters[i] : null);
+      return { a: tex(f.a.plano), b: f.b ? tex(f.b.plano) : null };
+    },
+    parar() { vids.forEach((v) => v.pause()); },
+    destroy() {
+      vids.forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); });
+      enteros.forEach((u) => URL.revokeObjectURL(u));
+      [...texturas, ...posters].forEach((t) => t.dispose());
+    },
+  };
+}
+
+// ---------- el fondo ----------
+const FONDO_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const FONDO_FRAG = /* glsl */ `
+  uniform sampler2D tA, tB;
+  uniform float uMezcla, uZA, uZB, uBorroso, uExp, uSat, uT;
+  uniform vec2 uCubre, uRes;
+  varying vec2 vUv;
+  // a pantalla completa sin deformar (como object-fit: cover) y con zoom hacia el centro;
+  // al fundir, un poco de desenfoque radial: la cámara empuja a través del corte
+  vec3 muestra(sampler2D t, float z){
+    vec2 q = (vUv - 0.5) * uCubre / z + 0.5;
+    vec2 d = (q - 0.5) * uBorroso * 0.05;
+    vec3 s = vec3(0.0);
+    for (int i = 0; i < 6; i++) s += texture2D(t, q - d * float(i) / 5.0).rgb;
+    return s / 6.0;
+  }
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  void main(){
+    vec3 c = muestra(tA, uZA);
+    if (uMezcla > 0.0) c = mix(c, muestra(tB, uZB), uMezcla);
+    c *= uExp;
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(l), c, uSat);
+    vec2 v = (vUv - 0.5) * vec2(1.0, 0.82);
+    c *= 1.0 - 0.38 * smoothstep(0.32, 0.78, length(v)); // viñeta
+    c += (hash(floor(vUv * uRes) + fract(uT * 7.13) * 91.7) - 0.5) * 0.035; // grano
+    gl_FragColor = vec4(c, 1.0);
+  }`;
+
+function lienzoFondo() {
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: FONDO_VERT,
+    fragmentShader: FONDO_FRAG,
+    uniforms: {
+      tA: { value: null }, tB: { value: null },
+      uMezcla: { value: 0 }, uZA: { value: 1 }, uZB: { value: 1 }, uBorroso: { value: 0 },
+      uExp: { value: 1 }, uSat: { value: 1 }, uT: { value: 0 },
+      uCubre: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) },
+    },
+    depthTest: false,
+    depthWrite: false,
+  });
+  const malla = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  malla.frustumCulled = false;
+  malla.renderOrder = -1;
+  malla.visible = false; // hasta que llega la primera imagen se ve el color de la sección
+  return { malla, mat };
+}
+
+// ---------- montaje ----------
+export async function montar(canvas: HTMLCanvasElement) {
+  const tactil = matchMedia("(pointer: coarse)").matches;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, tactil ? 1.5 : 1.75));
+  renderer.setClearColor(0x0b0d12);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+  const fig = await cargarMuneco("modelos/cuerpo.glb");
+  fig.raiz.scale.setScalar(1.2); // algo más grande que de verdad: se le tiene que ver bien a esta distancia
+  const escena = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(FOV, 1, 0.05, 200);
+  const cielo = new THREE.HemisphereLight(0xffffff, 0x000000, 1.3);
+  const clave = new THREE.DirectionalLight(0xffffff, 2.2);
+  const relleno = new THREE.DirectionalLight(0xffffff, 1.1);
+  relleno.position.set(0.3, 0.4, 1);
+  const bg = lienzoFondo();
+  escena.add(bg.malla, cielo, clave, relleno, fig.raiz, fig.hilo);
+  const videos = rollo();
+
+  let kx = 1, cubre: [number, number] = [1, 1];
+  const resize = () => {
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    cubre = [Math.min(1, cam.aspect / ASPECTO_VIDEO), Math.min(1, ASPECTO_VIDEO / cam.aspect)];
+    bg.mat.uniforms.uCubre.value.set(...cubre);
+    bg.mat.uniforms.uRes.value.set(w / 1.6, h / 1.6);
+    // en vertical se ve solo el centro del plano: él se acerca al centro para no salirse
+    kx = limita(cam.aspect / ASPECTO_VIDEO, 0.3, 1);
+  };
+  resize();
+
+  let ultimo: Fondo = fondo(0);
+  return {
+    render(j: Juego, t: number, quieto = false) {
+      const f = (ultimo = fondo(j.tau));
+      const tex = videos.mover(f, j.vel, quieto);
+      const u = bg.mat.uniforms;
+      u.tA.value = tex.a ?? tex.b;
+      u.tB.value = tex.b ?? tex.a;
+      bg.malla.visible = !!(tex.a || tex.b);
+      u.uMezcla.value = f.b ? f.mezcla : 0;
+      u.uZA.value = f.a.zoom;
+      u.uZB.value = f.b?.zoom ?? 1;
+      u.uBorroso.value = f.borroso;
+      u.uExp.value = f.exp;
+      u.uSat.value = f.sat;
+      u.uT.value = t;
+
+      // la luz del plano: cielo y suelo, la principal (casi siempre a contraluz) y un relleno desde la cámara
+      const L = f.luz;
+      cielo.position.set(...PLANOS[f.b && f.mezcla > 0.5 ? f.b.plano : f.a.plano].arriba);
+      cielo.color.setRGB(...L.cielo);
+      cielo.groundColor.setRGB(...L.suelo);
+      clave.position.set(...L.desde);
+      clave.color.setRGB(...L.clave);
+      relleno.color.setRGB(...L.relleno);
+
+      fig.poner(estado(j), kx);
+      renderer.render(escena, cam);
+    },
+    /** Dónde cae en pantalla (0–1 desde arriba a la izquierda) la marca de la zona `k`, si se ve ahora. */
+    marca(k: number): [number, number] | null {
+      const z = ZONAS[k], f = ultimo;
+      const toma = f.a.plano === z.plano ? f.a : f.b?.plano === z.plano ? f.b : null;
+      if (!toma) return null;
+      const x = (z.pin[0] - 0.5) * (toma.zoom / cubre[0]) + 0.5, y = (z.pin[1] - 0.5) * (toma.zoom / cubre[1]) + 0.5;
+      return x > 0.04 && x < 0.96 && y > 0.06 && y < 0.94 ? [x, y] : null;
+    },
+    parar: () => videos.parar(),
+    resize,
+    destroy() {
+      videos.destroy();
+      renderer.dispose();
+      escena.traverse((o) => {
+        const mm = o as THREE.Mesh;
+        mm.geometry?.dispose();
+        (Array.isArray(mm.material) ? mm.material : mm.material ? [mm.material] : []).forEach((x) => x.dispose());
+      });
+    },
+  };
+}
+export type Juego3D = Awaited<ReturnType<typeof montar>>;

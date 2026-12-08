@@ -4,7 +4,6 @@ Fotos de [Unsplash](https://unsplash.com/license) (licencia Unsplash, uso libre)
 
 | Archivo | Autor | Página |
 |---|---|---|
-| `fachada.webp` | Jason Leung | https://unsplash.com/photos/xzy8tt1i0Ao |
 | `cuarto-ventana.webp` | Annie Spratt | https://unsplash.com/photos/2aeqJ5sLO-0 |
 | `cuarto-cama.webp` | Krišjānis Kazaks | https://unsplash.com/photos/MB4CeaxOw88 |
 | `tienda-sudadera.webp` | Mediamodifier | https://images.unsplash.com/photo-1620799140188-3b2a02fd9a77 |
@@ -18,17 +17,19 @@ Fotos de [Unsplash](https://unsplash.com/license) (licencia Unsplash, uso libre)
 | `foto-acera.webp` | Clay LeConey | https://unsplash.com/photos/-8zMKzmXdKQ |
 | `foto-deposito.webp` | Brooke Balentine | https://unsplash.com/photos/z1BZnQfsPW4 |
 
-Vídeos de la escena de la ciudad (`public/img/ciudad/`, fotogramas sacados con `scripts/fotogramas.sh`), de uso libre:
+Vídeos del juego de la ciudad (`public/video/`, preparados con `scripts/videos.sh`, que también saca los pósters de `public/img/ciudad/`), de uso libre:
 
-| Carpeta | Vídeo | Licencia |
+| Archivo | Vídeo | Licencia |
 |---|---|---|
-| `midtown/` | Mixkit 30386, «Zoom out shot of buildings and skyscrapers in NYC» | [Mixkit](https://mixkit.co/license/#videoFree) |
-| `calles/` | Mixkit 26920, «Top aerial shot of the city life at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
-| `puente/` | Mixkit 4087, «New York City view at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
-| `barrio/` | Coverr, «The streets at sunset» | [Coverr](https://coverr.co/license) |
-| `ventana/` | Mixkit 27662, «Looking out from a hotel window» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `midtown.mp4` | Mixkit 30386, «Zoom out shot of buildings and skyscrapers in NYC» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `calles.mp4` | Mixkit 26920, «Top aerial shot of the city life at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `puente.mp4` | Mixkit 4087, «New York City view at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `barrio.mp4` | Coverr, «The streets at sunset» | [Coverr](https://coverr.co/license) |
+| `ventana.mp4` | Mixkit 27662, «Looking out from a hotel window» | [Mixkit](https://mixkit.co/license/#videoFree) |
 
-`public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, el muñeco 3D que cruza la ciudad y las máscaras son un diseño propio (rojo y azul, red fina de costuras oscuras y un diafragma de cámara plateado como emblema). En la escena de la ciudad solo el muñeco es 3D; la ciudad son esos vídeos reales.
+El cuerpo del muñeco (`public/modelos/cuerpo.glb`, preparado con `scripts/cuerpo.mjs`) es el X Bot de [Mixamo](https://www.mixamo.com) (Adobe) que trae three.js en sus ejemplos (`examples/models/gltf/Xbot.glb`), con las proporciones retocadas en el navegador. El traje (rojo y azul, red fina de rombos, ojos grandes y el diafragma de cámara como emblema) es diseño propio, pintado en un shader.
+
+`public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, el muñeco 3D que cruza la ciudad y las máscaras son un diseño propio (rojo y azul, red fina de costuras oscuras y un diafragma de cámara plateado como emblema). En el juego de la ciudad solo el muñeco es 3D; la ciudad son esos vídeos reales.
 
 Si falta esa carpeta, la web enseña una silueta (`hero-marcador.svg`) en su lugar. Para ponerla:
 

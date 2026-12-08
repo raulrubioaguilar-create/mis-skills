@@ -17,8 +17,10 @@ export function scrollToId(id: string, extra = 0) {
   if (!el) return;
   const box = el.parentElement?.classList.contains("pista") ? el.parentElement : el;
   const y = box.getBoundingClientRect().top + window.scrollY + extra * window.innerHeight;
-  if (lenis) lenis.scrollTo(y, { duration: 1.6 });
-  else window.scrollTo({ top: y, behavior: reducido() ? "auto" : "smooth" });
+  if (lenis) {
+    lenis.resize(); // la página puede haber crecido (un capítulo recién montado)
+    lenis.scrollTo(y, { duration: 1.6 });
+  } else window.scrollTo({ top: y, behavior: reducido() ? "auto" : "smooth" });
 }
 
 /** Lenis solo con ratón; en táctil, scroll nativo (Safari de iOS lo agradece). */

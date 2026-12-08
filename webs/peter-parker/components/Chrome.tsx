@@ -34,15 +34,17 @@ export default function Chrome() {
     };
   }, []);
 
+  // los capítulos de las zonas no están montados hasta que se entra: se piden al recorrido
   const ir = (id: string) => {
     dialogo.current?.close();
-    scrollToId(id);
+    if (document.getElementById(id)) scrollToId(id);
+    else window.dispatchEvent(new CustomEvent("pp:abrir", { detail: id }));
   };
 
   return (
     <>
       <a href="#cierre" className="saltar" onClick={(e) => { e.preventDefault(); ir("cierre"); }}>
-        Saltar la película
+        Saltar al final
       </a>
       <div className="progreso" aria-hidden>
         <div ref={barra} />
