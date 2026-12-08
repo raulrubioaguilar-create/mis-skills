@@ -31,17 +31,26 @@ export default function HeroPaint() {
     let prev: { x: number; y: number; t: number } | null = null;
     let modoQuieto = 1; // 0 sin máscara, 1 media, 2 entera
 
+    // el traje tarda unas décimas en calcularse: solo cuando cambia el tamaño y nunca durante la intro
+    const construir = () => {
+      if (!cv.width || traje || document.documentElement.dataset.intro !== "fin") return;
+      traje = buildSuit(img, CARA, cv.width, cv.height);
+      if (quieto) pintarQuieto();
+      else dibujar();
+    };
+
     const preparar = () => {
       if (!img.complete || !img.naturalWidth) return;
       const r = box.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, tactil ? 1 : 1.5);
-      cv.width = Math.round(r.width * dpr);
-      cv.height = Math.round(r.height * dpr);
-      mascara.width = Math.round(cv.width / 2);
-      mascara.height = Math.round(cv.height / 2);
-      traje = buildSuit(img, CARA, cv.width, cv.height);
-      if (quieto) pintarQuieto();
-      else dibujar();
+      const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      if (traje && cv.width === w && cv.height === h) return;
+      cv.width = w;
+      cv.height = h;
+      mascara.width = Math.round(w / 2);
+      mascara.height = Math.round(h / 2);
+      traje = null;
+      construir();
     };
 
     const dibujar = () => {
@@ -65,6 +74,10 @@ export default function HeroPaint() {
     // pincel de cerdas: varios sellos con variación, más gordo cuanto más rápido
     const sello = (x: number, y: number, r: number) => {
       m.fillStyle = "#fff";
+      // núcleo opaco: donde pasa el pincel la máscara es tela, no una veladura
+      m.beginPath();
+      m.arc(x, y, r * 0.55, 0, Math.PI * 2);
+      m.fill();
       for (let i = 0; i < 9; i++) {
         const a = Math.random() * Math.PI * 2;
         const d = Math.random() * r * 0.55;
@@ -105,14 +118,16 @@ export default function HeroPaint() {
     const bucle = () => {
       raf = 0;
       const quietoDesde = performance.now() - ultimoTrazo;
-      // se borra solo: ~2 s, y limpieza final para no dejar restos de 8 bits
-      m.globalCompositeOperation = "destination-out";
-      m.fillStyle = `rgba(0,0,0,${quietoDesde > 700 ? 0.05 : 0.012})`;
-      m.fillRect(0, 0, mascara.width, mascara.height);
-      m.globalCompositeOperation = "source-over";
-      if (quietoDesde > 2600) m.clearRect(0, 0, mascara.width, mascara.height);
+      // se queda entera mientras pintas y ~1,4 s después; luego se va en medio segundo
+      if (quietoDesde > 1400) {
+        m.globalCompositeOperation = "destination-out";
+        m.fillStyle = "rgba(0,0,0,0.1)";
+        m.fillRect(0, 0, mascara.width, mascara.height);
+        m.globalCompositeOperation = "source-over";
+      }
+      if (quietoDesde > 2200) m.clearRect(0, 0, mascara.width, mascara.height);
       if (visible) dibujar();
-      if (quietoDesde <= 2600) raf = requestAnimationFrame(bucle);
+      if (quietoDesde <= 2200) raf = requestAnimationFrame(bucle);
     };
 
     const mover = (e: PointerEvent) => {
@@ -156,7 +171,10 @@ export default function HeroPaint() {
     el.addEventListener("touchmove", tocar, { passive: true });
     el.addEventListener("touchend", soltar, { passive: true });
     box.addEventListener("click", alternar);
-    const arrancar = () => setTimeout(demo, 500);
+    const arrancar = () => {
+      construir();
+      setTimeout(demo, 500);
+    };
     if (document.documentElement.dataset.intro === "fin") arrancar();
     else window.addEventListener("intro:fin", arrancar, { once: true });
     return () => {

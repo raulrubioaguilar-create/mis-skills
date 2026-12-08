@@ -28,7 +28,7 @@ export const RETRATO = {
   w: 1714,
   h: 2576,
   // centro de la cara, ojos y pecho en 0–1, ajustados a mano sobre esta foto
-  cara: { cx: 0.432, cy: 0.292, ojoI: { x: 0.368, y: 0.262 }, ojoD: { x: 0.497, y: 0.27 }, pecho: { x: 0.37, y: 0.56 } },
+  cara: { cx: 0.432, cy: 0.292, ojoI: { x: 0.368, y: 0.262 }, ojoD: { x: 0.497, y: 0.27 }, pecho: { x: 0.37, y: 0.56 }, cabeza: { x: 0.44, y: 0.225, rx: 0.21, ry: 0.17 } },
 };
 
 export const CAPITULOS = [

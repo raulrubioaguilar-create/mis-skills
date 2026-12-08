@@ -17,21 +17,30 @@ export default function DobleVida() {
   useEffect(() => {
     const img = foto.current!;
     const cv = lienzo.current!;
+    // el traje tarda unas décimas: se calcula al acercarse la sección y solo si cambia el tamaño
+    let cerca = false;
     const pintar = () => {
-      if (!img.complete || !img.naturalWidth) return;
+      if (!cerca || !img.complete || !img.naturalWidth) return;
       const r = cv.getBoundingClientRect();
       const w = Math.round(r.width * Math.min(window.devicePixelRatio || 1, 1.5));
       const h = Math.round((w * RETRATO.h) / RETRATO.w);
+      if (cv.width === w && cv.height === h) return;
       cv.width = w;
       cv.height = h;
       cv.getContext("2d")!.drawImage(buildSuit(img, RETRATO.cara, w, h), 0, 0);
     };
     img.addEventListener("load", pintar);
-    pintar();
+    const io = new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting) return;
+      cerca = true;
+      pintar();
+    }, { rootMargin: "100% 0px" });
+    io.observe(cv);
     const ro = new ResizeObserver(pintar);
     ro.observe(cv);
     return () => {
       img.removeEventListener("load", pintar);
+      io.disconnect();
       ro.disconnect();
     };
   }, [src]);
