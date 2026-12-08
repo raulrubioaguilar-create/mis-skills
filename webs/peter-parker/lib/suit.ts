@@ -81,7 +81,7 @@ const surco = (d: number, w: number) => Math.exp(-(((d - w * 2.4) / (w * 0.9)) *
 /**
  * Pinta la otra identidad sobre el retrato como tela de verdad: una máscara roja ceñida al cráneo y a la
  * mandíbula (el pelo que no cabe desaparece), con la luz de la foto y el relieve de nariz y pómulos,
- * ojos grandes de malla blanca, y un traje rojo con costados azules y un diafragma negro en el pecho.
+ * ojos grandes de malla blanca, y un traje rojo con costados azules y un símbolo de plata en el pecho.
  */
 export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -119,7 +119,7 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
   const lz = Math.sqrt(1 - lx * lx - ly * ly);
   const hn = Math.hypot(lx, ly, lz + 1);
 
-  // 3. color de la tela: rojo, costados azules desde las axilas y el diafragma de cámara en negro
+  // 3. color de la tela: rojo y costados azules desde las axilas
   ctx.fillStyle = "#b8161f";
   ctx.fillRect(0, 0, w, h);
   ctx.save();
@@ -139,27 +139,12 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
     ctx.strokeStyle = "rgba(12,10,24,.75)";
     ctx.stroke();
   }
-  const r = sep * 0.55;
-  ctx.strokeStyle = "#141218";
-  ctx.lineWidth = r * 0.16;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = r * 0.1;
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const t = (i / 6) * Math.PI * 2;
-    ctx.moveTo(Math.cos(t) * r, Math.sin(t) * r);
-    ctx.lineTo(Math.cos(t + 2.1) * r * 0.42, Math.sin(t + 2.1) * r * 0.42);
-  }
-  ctx.stroke();
   ctx.restore();
   const lienzo = ctx.getImageData(0, 0, w, h);
   const o = lienzo.data;
 
   // 4. píxel a píxel: silueta, luz, relieve, costuras y tejido
-  const paso = sep * 0.62;
-  const ex = cara.pecho.x * w, eyy = cara.pecho.y * h;
+  const paso = sep * 0.42;
   // la cara empuja la tela desde dentro: nariz, cejas, cuencas, pómulos, boca y barbilla
   // [x, y, ancho, alto, altura], en distancias entre ojos desde el punto medio de los ojos
   const mx = ((cara.ojoI.x + cara.ojoD.x) / 2) * w, my = ((cara.ojoI.y + cara.ojoD.y) / 2) * h;
@@ -241,12 +226,11 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
       // costuras: una central de la coronilla al pecho y una retícula de rombos por todo el traje
       const dl = Math.min(enPx(a, fa), enPx(b, fb));
       const dc = Math.abs(u) / Math.max(1e-4, fu);
-      const lomo = Math.max(cinta(dl, ancho * 1.3), cinta(dc, ancho * 1.6));
-      const hondo = Math.max(surco(dl, ancho * 1.3), surco(dc, ancho * 1.6));
-      // cordón negro en relieve sobre el rojo; el azul queda acolchado del mismo tono
+      const lomo = Math.max(cinta(dl, ancho * 0.75), cinta(dc, ancho));
+      const hondo = Math.max(surco(dl, ancho * 0.75), surco(dc, ancho));
+      // cordón fino y oscuro en relieve sobre el rojo; el azul queda acolchado del mismo tono
       const sobreRojo = smooth((o[p] - o[p + 2] - 40) / 60);
-      const libre = smooth((Math.hypot(x - ex, y - eyy) - sep * 0.68) / 2); // el símbolo queda limpio
-      const negro = Math.max(cinta(dl, ancho * 1.3) * libre, cinta(dc, ancho * 1.3)) * sobreRojo;
+      const negro = 0.8 * Math.max(cinta(dl, ancho * 0.75), cinta(dc, ancho * 0.75)) * sobreRojo;
       const relleno = 0.9 + 0.12 * Math.min(1, dl / (paso * 0.2)); // cada rombo se abomba
       luz *= (1 + 0.2 * lomo) * (1 - 0.32 * hondo) * (cab + (1 - cab) * relleno);
 
@@ -356,6 +340,73 @@ export function buildSuit(img: HTMLImageElement, cara: Cara, w: number, h: numbe
     ctx.stroke();
     ctx.restore();
   }
+  ctx.restore();
+
+  // 6. el símbolo: un diafragma de cámara con destellos largos, en plata con relieve, cosido encima
+  const tam = Math.ceil(sep * 3.4);
+  const capa = (color: (e: CanvasRenderingContext2D) => string | CanvasGradient) => {
+    const lam = document.createElement("canvas");
+    lam.width = lam.height = tam;
+    const e = lam.getContext("2d")!;
+    e.translate(tam / 2, tam / 2);
+    e.scale(sep * 1.3, sep * 1.3);
+    e.fillStyle = e.strokeStyle = "#fff";
+    // destellos de contraluz: cuatro en diagonal y dos en vertical, rombos muy estirados
+    for (const [ang, largo] of [[-0.55, 1], [0.55, 1], [Math.PI - 0.55, 1], [Math.PI + 0.55, 1], [-Math.PI / 2, 0.75], [Math.PI / 2, 1.2]]) {
+      e.save();
+      e.rotate(ang);
+      e.beginPath();
+      e.moveTo(0.12, 0);
+      e.lineTo(0.24, -0.085);
+      e.lineTo(largo, 0);
+      e.lineTo(0.24, 0.085);
+      e.closePath();
+      e.fill();
+      e.restore();
+    }
+    // el diafragma: anillo y seis láminas alrededor de un hueco
+    e.beginPath();
+    e.arc(0, 0, 0.34, 0, Math.PI * 2);
+    e.fill();
+    e.globalCompositeOperation = "destination-out";
+    e.beginPath();
+    e.arc(0, 0, 0.27, 0, Math.PI * 2);
+    e.fill();
+    e.globalCompositeOperation = "source-over";
+    e.lineWidth = 0.045;
+    e.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      e.moveTo(Math.cos(a) * 0.29, Math.sin(a) * 0.29);
+      e.lineTo(Math.cos(a + 2.1) * 0.11, Math.sin(a + 2.1) * 0.11);
+    }
+    e.stroke();
+    e.globalCompositeOperation = "source-in";
+    e.fillStyle = color(e);
+    e.fillRect(-2, -2, 4, 4);
+    return lam;
+  };
+  const plata = (e: CanvasRenderingContext2D) => {
+    const gr = e.createLinearGradient(-0.4, -0.9, 0.4, 1.2);
+    gr.addColorStop(0, "#f7f9fb");
+    gr.addColorStop(0.35, "#aab2bb");
+    gr.addColorStop(0.5, "#eef1f4");
+    gr.addColorStop(0.75, "#7b838c");
+    gr.addColorStop(1, "#c9cfd6");
+    return gr;
+  };
+  const sx = cara.pecho.x * w - tam / 2, sy = cara.pecho.y * h - tam / 2, bisel = Math.max(1, sep * 0.012);
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.shadowColor = "rgba(30,0,0,.65)";
+  ctx.shadowBlur = sep * 0.04;
+  ctx.shadowOffsetX = -lx * sep * 0.03;
+  ctx.shadowOffsetY = sep * 0.03;
+  ctx.drawImage(capa(() => "#1a1418"), sx, sy);
+  ctx.shadowColor = "transparent";
+  ctx.drawImage(capa(() => "rgba(255,255,255,.85)"), sx - bisel, sy - bisel); // canto con luz arriba
+  ctx.drawImage(capa(() => "rgba(20,20,26,.9)"), sx + bisel, sy + bisel); // canto en sombra abajo
+  ctx.drawImage(capa(plata), sx, sy);
   ctx.restore();
   return c;
 }
