@@ -18,7 +18,17 @@ Fotos de [Unsplash](https://unsplash.com/license) (licencia Unsplash, uso libre)
 | `foto-acera.webp` | Clay LeConey | https://unsplash.com/photos/-8zMKzmXdKQ |
 | `foto-deposito.webp` | Brooke Balentine | https://unsplash.com/photos/z1BZnQfsPW4 |
 
-`public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, el muñeco 3D que cruza la ciudad y las máscaras son un diseño propio (rojo y azul, red fina de costuras oscuras y un diafragma de cámara plateado como emblema). La Nueva York en 3D se genera por código; no usa fotos.
+Vídeos de la escena de la ciudad (`public/img/ciudad/`, fotogramas sacados con `scripts/fotogramas.sh`), de uso libre:
+
+| Carpeta | Vídeo | Licencia |
+|---|---|---|
+| `midtown/` | Mixkit 30386, «Zoom out shot of buildings and skyscrapers in NYC» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `calles/` | Mixkit 26920, «Top aerial shot of the city life at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `puente/` | Mixkit 4087, «New York City view at night» | [Mixkit](https://mixkit.co/license/#videoFree) |
+| `barrio/` | Coverr, «The streets at sunset» | [Coverr](https://coverr.co/license) |
+| `ventana/` | Mixkit 27662, «Looking out from a hotel window» | [Mixkit](https://mixkit.co/license/#videoFree) |
+
+`public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, el muñeco 3D que cruza la ciudad y las máscaras son un diseño propio (rojo y azul, red fina de costuras oscuras y un diafragma de cámara plateado como emblema). En la escena de la ciudad solo el muñeco es 3D; la ciudad son esos vídeos reales.
 
 Si falta esa carpeta, la web enseña una silueta (`hero-marcador.svg`) en su lugar. Para ponerla:
 

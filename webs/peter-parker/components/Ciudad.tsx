@@ -4,16 +4,15 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { smooth } from "@/lib/timeline";
 import { reducido } from "./Motor";
-import type { Ciudad3D } from "./ciudad3d";
-import type { Toma } from "@/lib/ruta";
+import type { Pelicula3D } from "./pelicula3d";
 
-// el texto que aparece por el camino, en tramos del recorrido (0–1)
+// el texto que aparece por el camino, uno por plano (en tramos del recorrido, 0–1)
 const TEXTOS = [
-  { de: 0.025, a: 0.14, lineas: ["Nueva York", "no duerme.", "Yo tampoco."] },
-  { de: 0.27, a: 0.37, lineas: ["Abajo,", "el tráfico.", "Arriba, yo."] },
-  { de: 0.5, a: 0.6, lineas: ["El puente,", "mi atajo", "a casa."] },
-  { de: 0.765, a: 0.84, lineas: ["El instituto.", "Mañana,", "examen."] },
-  { de: 0.885, a: 0.945, lineas: ["Volver", "antes que", "la tía May."] },
+  { de: 0.03, a: 0.15, lineas: ["Nueva York", "no duerme.", "Yo tampoco."] },
+  { de: 0.3, a: 0.42, lineas: ["Abajo,", "el tráfico.", "Arriba, yo."] },
+  { de: 0.5, a: 0.62, lineas: ["El puente,", "mi atajo", "a casa."] },
+  { de: 0.72, a: 0.82, lineas: ["Queens.", "Mañana,", "examen."] },
+  { de: 0.865, a: 0.94, lineas: ["Volver", "antes que", "la tía May."] },
 ];
 // con movimiento reducido, planos fijos (uno por texto) en vez de vuelo continuo
 const PARADAS = TEXTOS.map((t) => (t.de + t.a) / 2);
@@ -32,7 +31,7 @@ export default function Ciudad({ desde, hasta }: Props) {
     const el = sec.current!;
     const quieto = reducido();
     const t0 = performance.now();
-    let motor: Ciudad3D | null = null;
+    let motor: Pelicula3D | null = null;
     let cargando = false, visible = false, raf = 0, objetivo = 0, actual = 0;
 
     const letreros = (p: number) =>
@@ -67,9 +66,9 @@ export default function Ciudad({ desde, hasta }: Props) {
         if (Math.abs(objetivo - actual) < 1e-5) actual = objetivo;
       }
       // #depurar: las pruebas fijan el punto y la cámara desde fuera
-      const d = location.hash === "#depurar" ? (window as unknown as { __depurar?: { p: number; toma?: Toma } }).__depurar : undefined;
+      const d = location.hash === "#depurar" ? (window as unknown as { __depurar?: { p: number } }).__depurar : undefined;
       if (d) actual = d.p;
-      motor?.render(actual, quieto ? 0 : (performance.now() - t0) / 1000, d?.toma);
+      motor?.render(actual, quieto ? 0 : (performance.now() - t0) / 1000);
       // funde desde el color de la sección anterior y, al cruzar su ventana, al de la siguiente
       const v = velo.current!;
       v.style.background = actual < 0.5 ? desde : hasta;
@@ -82,9 +81,9 @@ export default function Ciudad({ desde, hasta }: Props) {
     const cerca = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting || motor || cargando) return;
       cargando = true;
-      import("./ciudad3d")
+      import("./pelicula3d")
         .then(({ montar }) => {
-          motor = montar(lienzo.current!);
+          motor = montar(lienzo.current!, despertar);
           despertar();
         })
         .catch(() => el.classList.add("sin-3d")); // sin WebGL: se queda el color y los textos
@@ -121,9 +120,9 @@ export default function Ciudad({ desde, hasta }: Props) {
       <section ref={sec} id="barrio" data-capitulo="edificio" className="escena ciudad" style={{ background: desde }} aria-label="Mi barrio: cruzando Nueva York colgado de una telaraña">
         <h2 className="sr-only">Mi barrio</h2>
         <p className="sr-only">
-          Una Nueva York en 3D al anochecer. Bajo de la aguja de un rascacielos de Midtown, cruzo las avenidas
-          balanceándome entre las paredes, paso por debajo de las torres del puente, salto por las azoteas de
-          Queens delante del instituto y entro en mi cuarto por la ventana.
+          Nueva York de verdad, del anochecer a la noche: caigo entre los rascacielos de Midtown, me tiro de cabeza
+          hacia las calles, cruzo el puente de Brooklyn de cable en cable, salto por encima de mi barrio a contraluz
+          y entro en mi cuarto por la ventana.
         </p>
         <canvas ref={lienzo} className="escena-lienzo" aria-hidden />
         {TEXTOS.map((t, j) => (
