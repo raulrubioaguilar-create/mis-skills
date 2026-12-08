@@ -1,6 +1,14 @@
 # La web de Peter Parker — diseño
 
-Fecha: 2026-12-08 · Estado: **pendiente de aprobación**
+Fecha: 2026-12-08 · Estado: **aprobado con cambios** (ver §0)
+
+## 0. Cambios tras la revisión del usuario
+
+- **Fotos reales, también las del actor y de la película.** El usuario decide usarlas: es un proyecto personal que no piensa publicar. Como el repo es público, esas imágenes van en `public/img/privadas/` (ignorada por git) y no se suben.
+- **Traje fiel a las películas** en el pincel de la portada, en la figura que se balancea y en las máscaras de "Mis trajes".
+- **Escenarios con fotos reales libres (licencia Unsplash)** en vez de imágenes generadas: no se gastan créditos de higgsfield.
+- **El cuarto se monta como secuencia de planos** (como las salas de Ardmere): cada parada es su propia foto, y entre ellas hay movimiento de cámara con barrido y desenfoque.
+- **Entrega:** página privada de Claude (solo la ve el usuario) en vez de Vercel. Publicar queda para más adelante, si lo pide.
 
 ## 1. Intención
 
