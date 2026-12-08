@@ -28,7 +28,7 @@ Vídeos de la ciudad (`public/video/`, preparados con `scripts/videos.sh`, que t
 | `barrio.mp4` | Coverr, «The streets at sunset» | [Coverr](https://coverr.co/license) |
 | `ventana.mp4` | Mixkit 27662, «Looking out from a hotel window» | [Mixkit](https://mixkit.co/license/#videoFree) |
 
-El cuerpo del muñeco (`public/modelos/cuerpo.json`, glTF preparado con `scripts/cuerpo.mjs`) es el X Bot de [Mixamo](https://www.mixamo.com) (Adobe) que trae three.js en sus ejemplos (`examples/models/gltf/Xbot.glb`), con las proporciones retocadas en el navegador. El traje (rojo y azul, red fina de rombos, ojos grandes y el diafragma de cámara como emblema) es diseño propio, pintado en un shader.
+El cuerpo del muñeco (`components/cuerpo-datos.ts`, un .glb dentro del código preparado con `scripts/cuerpo.mjs`) es el X Bot de [Mixamo](https://www.mixamo.com) (Adobe) que trae three.js en sus ejemplos (`examples/models/gltf/Xbot.glb`), con las proporciones retocadas en el navegador. El traje (rojo y azul, red fina de rombos, ojos grandes y el diafragma de cámara como emblema) es diseño propio, pintado en un shader.
 
 `public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, el muñeco 3D que cruza la ciudad y las máscaras son un diseño propio (rojo y azul, red fina de costuras oscuras y un diafragma de cámara plateado como emblema). En la ciudad solo el muñeco es 3D; la ciudad son esos vídeos reales.
 

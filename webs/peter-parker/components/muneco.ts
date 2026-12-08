@@ -3,7 +3,7 @@
 // fina oscura y el emblema propio (un diafragma de cámara plateado). Sin araña ni el dibujo de telaraña.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import CUERPO from "./cuerpo-datos";
 import type { Estado, Pose } from "@/lib/pelicula";
 
 const lin = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b);
@@ -186,8 +186,10 @@ function direccion(a: number, abre: number, extra = 0) {
 
 type Pieza = { hueso: THREE.Bone; q0: THREE.Quaternion; dir0: THREE.Vector3 };
 
-export async function cargarMuneco(url: string) {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+/** Monta el muñeco. El modelo viene dentro del código: ni se descarga aparte ni necesita WebAssembly. */
+export async function cargarMuneco() {
+  const bytes = Uint8Array.from(atob(CUERPO), (c) => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, "");
   const modelo = gltf.scene;
   const mat = materialTraje();
   modelo.updateMatrixWorld(true);

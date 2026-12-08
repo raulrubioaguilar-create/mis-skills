@@ -43,6 +43,7 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
   const [plano, setPlano] = useState(0);
   const [inicio, setInicio] = useState(true);
   const [estado, setEstado] = useState<"cargando" | "listo" | "sin-3d">("cargando");
+  const [fallo, setFallo] = useState<string | null>(null);
   const irRef = useRef<(k: number, max: number) => void>(() => {});
 
   /** Hasta dónde llega la ciudad (pantallas): con un capítulo abierto, hasta su parada. */
@@ -124,14 +125,19 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
     const cerca = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting || motor || cargando) return;
       cargando = true;
+      // si el 3D no arranca quedan los pósters y la ruta, y se dice por qué (para poder arreglarlo)
+      const sin3d = (porque: string) => { if (!motor) { setFallo(porque); setEstado("sin-3d"); } };
+      const tarde = setTimeout(() => sin3d("no termina de cargar"), 20000);
       import("./vuelo3d")
         .then(({ montar }) => montar(lienzo.current!))
         .then((m) => {
           motor = m;
+          clearTimeout(tarde);
+          setFallo(null);
           setEstado("listo");
           despertar();
         })
-        .catch(() => setEstado("sin-3d")); // sin WebGL: quedan los pósters y la ruta
+        .catch((e) => { clearTimeout(tarde); sin3d(String(e?.message ?? e).slice(0, 120)); });
     }, { rootMargin: "100% 0px" });
     cerca.observe(el);
     const enVista = new IntersectionObserver(([e]) => { visible = e.isIntersecting; despertar(); }, { threshold: 0 });
@@ -228,7 +234,7 @@ export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
         ))}
 
         <p className={`ciudad-ayuda ${inicio && estado !== "cargando" ? "ver" : ""}`} aria-hidden={!inicio}>
-          Baja y cruzamos Nueva York
+          {fallo ? `El 3D no arranca aquí: ${fallo}` : "Baja y cruzamos Nueva York"}
           <span className="ciudad-flecha" aria-hidden>↓</span>
         </p>
 
