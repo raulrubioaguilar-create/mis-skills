@@ -1,5 +1,4 @@
 // Todo el texto y la puesta en escena de la web, en un solo sitio.
-import type { Move } from "@/lib/swing";
 
 export type Foco = { x: number; y: number; zoom: number };
 export type Plano = {
@@ -106,42 +105,6 @@ export const COLGADOR_PLANOS: Plano[] = [
     texto: "Ned dice que deberíamos vender sudaderas. Ned tiene ideas.",
     hotspot: { x: 0.6, y: 0.42, label: "Ver la tienda", destino: "tienda" },
     salida: { x: 0.6, y: 0.45 },
-  },
-];
-
-export type Lugar = Plano & { posado: { x: number; y: number }; salto: Move; lineas: string[] };
-
-export const BARRIO: Lugar[] = [
-  {
-    src: "img/barrio-azoteas.webp", w: 2560, h: 1714, alt: "Depósitos de agua en las azoteas al caer la tarde",
-    desde: { x: 0.35, y: 0.45, zoom: 1.15 }, hasta: { x: 0.45, y: 0.4, zoom: 1.05 },
-    posado: { x: 0.6, y: 0.395 }, salto: "pendulo",
-    lineas: ["Conozco", "cada azotea", "de Queens"],
-  },
-  {
-    src: "img/barrio-tren7.webp", w: 2560, h: 1440, alt: "El tren 7 llegando a la estación con el cielo rojo detrás", entrada: "barrido",
-    desde: { x: 0.4, y: 0.55, zoom: 1.2 }, hasta: { x: 0.55, y: 0.5, zoom: 1.05 },
-    posado: { x: 0.72, y: 0.615 }, salto: "voltereta",
-    lineas: ["El 7 pasa", "a las 2:14.", "Yo, antes."],
-  },
-  {
-    src: "img/barrio-midtown.webp", w: 2560, h: 1922, alt: "Midtown en la hora azul, con el Empire State iluminado", entrada: "barrido",
-    desde: { x: 0.45, y: 0.5, zoom: 1.15 }, hasta: { x: 0.6, y: 0.55, zoom: 1.05 },
-    posado: { x: 0.86, y: 0.705 }, salto: "tiron",
-    lineas: ["Abierto", "de madrugada"],
-  },
-  {
-    src: "img/barrio-puente.webp", w: 2560, h: 1707, alt: "El puente de Queensboro de noche, con estelas de luz de los coches", entrada: "barrido",
-    desde: { x: 0.4, y: 0.5, zoom: 1.2 }, hasta: { x: 0.55, y: 0.45, zoom: 1.05 },
-    posado: { x: 0.63, y: 0.3 }, salto: "picado",
-    lineas: ["Nueva York", "no duerme.", "Yo tampoco."],
-  },
-  {
-    src: "img/fachada.webp", w: 2400, h: 3205, alt: "Mi edificio de noche, con la ventana encendida", entrada: "barrido",
-    desde: { x: 0.5, y: 0.5, zoom: 1.2 }, hasta: { x: 0.48, y: 0.4, zoom: 1.55 },
-    posado: { x: 0.56, y: 0.435 }, salto: "pendulo",
-    lineas: ["Volver", "antes que", "la tía May"],
-    salida: { x: 0.405, y: 0.335 },
   },
 ];
 

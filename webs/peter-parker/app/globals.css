@@ -517,7 +517,7 @@ button {
   transform: translateX(4px);
 }
 
-/* texto cinético del barrio */
+/* texto cinético de la ciudad */
 .cine-texto {
   position: absolute;
   left: max(4vw, 18px);
@@ -548,20 +548,6 @@ button {
   color: var(--papel);
   transform: translate3d(0, 105%, 0);
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
-}
-.cine-pista {
-  position: absolute;
-  right: max(4vw, 18px);
-  bottom: calc(var(--franja) + 2svh);
-  z-index: 5;
-  margin: 0;
-  font-size: 13px;
-  opacity: 0.7;
-}
-@media (pointer: coarse) {
-  .cine-pista {
-    display: none;
-  }
 }
 
 /* ---------- fotos en 3D ---------- */
@@ -1162,4 +1148,9 @@ button {
     fill: var(--papel);
     stroke-dashoffset: 0;
   }
+}
+
+/* ---------- la ciudad en 3D ---------- */
+.ciudad.sin-3d .escena-lienzo {
+  display: none;
 }
