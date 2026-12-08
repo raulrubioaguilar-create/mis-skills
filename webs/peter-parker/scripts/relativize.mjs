@@ -1,6 +1,6 @@
 // La página privada de Claude sirve los archivos bajo una ruta propia:
 // las rutas absolutas "/_next/..." de Next fallarían, así que las hacemos relativas.
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const out = new URL("../out/", import.meta.url).pathname;
@@ -15,7 +15,12 @@ let n = 0;
 for await (const f of walk(out)) {
   const s = await readFile(f, "utf8");
   // HTML/TXT en la raíz: "./_next/"; JS: ruta pública de webpack relativa al documento.
-  const r = s.replaceAll('"/_next/', '"./_next/').replaceAll("'/_next/", "'./_next/");
+  // y la carpeta pasa a llamarse "n": el servidor reserva los nombres que empiezan por "_"
+  let r = s.replaceAll('"/_next/', '"./n/').replaceAll("'/_next/", "'./n/");
+  // la página de Claude pide la etiqueta claude:search justo detrás del <title>
+  const meta = r.match(/<meta name="claude:search"[^>]*>/)?.[0];
+  if (f.endsWith(".html") && meta) r = r.replace(meta, "").replace("</title>", "</title>" + meta);
   if (r !== s) { await writeFile(f, r); n++; }
 }
+await rename(join(out, "_next"), join(out, "n"));
 console.log(`relativize: ${n} archivos`);

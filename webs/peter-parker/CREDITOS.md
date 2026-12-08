@@ -21,10 +21,8 @@ Fotos de [Unsplash](https://unsplash.com/license) (licencia Unsplash, uso libre)
 | `foto-acera.webp` | Clay LeConey | https://unsplash.com/photos/-8zMKzmXdKQ |
 | `foto-deposito.webp` | Brooke Balentine | https://unsplash.com/photos/z1BZnQfsPW4 |
 
-`public/img/privadas/` (no se sube al repo, está en `.gitignore`): retrato recortado, foto de estreno y fotograma de la película, aportados por el usuario para uso privado. Sus derechos son de sus titulares.
+`public/img/privadas/` (no se sube al repo, está en `.gitignore`): el retrato recortado que aportó el usuario, para uso privado. Sus derechos son de sus titulares. La foto de estreno y el fotograma de la película no se usan: el traje, la figura que salta entre azoteas y las máscaras son un diseño original (marino con costuras rojas, visor corrido y un diafragma de cámara como emblema).
 
-Si falta esa carpeta, la web enseña marcadores en su lugar. Para ponerlas:
+Si falta esa carpeta, la web enseña una silueta (`hero-marcador.svg`) en su lugar. Para ponerla:
 
-- `privadas/hero.webp`: retrato sin fondo (PNG/WebP con transparencia), unos 1700×2600.
-- `privadas/estreno.webp`: foto horizontal de Peter sin máscara, unos 2048×1530.
-- `privadas/fotograma.webp`: foto horizontal de Spider-Man con traje, unos 1440×810.
+- `privadas/hero.webp`: retrato sin fondo (PNG/WebP con transparencia), 1714×2576. Si cambias de foto, ajusta `RETRATO.cara` en `content/datos.ts` (centro de la cara, ojos y pecho en 0–1).
