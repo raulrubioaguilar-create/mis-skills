@@ -155,7 +155,7 @@ export async function montar(canvas: HTMLCanvasElement) {
   renderer.setClearColor(0x0b0d12);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
-  const fig = await cargarMuneco("modelos/cuerpo.glb");
+  const fig = await cargarMuneco("modelos/cuerpo.json");
   fig.raiz.scale.setScalar(1.2); // algo más grande que de verdad: se le tiene que ver bien a esta distancia
   const escena = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(FOV, 1, 0.05, 200);
