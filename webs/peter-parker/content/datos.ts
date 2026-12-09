@@ -36,9 +36,17 @@ export const CAPITULOS = [
   { id: "escritorio", titulo: "Mis fotos" },
   { id: "cama", titulo: "Con y sin máscara" },
   { id: "mochila", titulo: "Mis trajes" },
-  { id: "colgador", titulo: "Mi tienda" },
   { id: "cierre", titulo: "Hasta mañana" },
 ] as const;
+
+/** Las paradas de la ciudad, en el orden de la ruta: a cada una se llega balanceándose y abre su parte. */
+export const PARADAS: { id: "escritorio" | "cama" | "mochila" | "cierre"; titulo: string; lugar: string }[] = [
+  { id: "escritorio", titulo: "Mis fotos", lugar: "Times Square" },
+  { id: "cama", titulo: "Con y sin máscara", lugar: "La Séptima Avenida" },
+  { id: "mochila", titulo: "Mis trajes", lugar: "Herald Square" },
+  { id: "cierre", titulo: "Hasta mañana", lugar: "Empire State" },
+];
+export const CREDITO_MAPA = "Mapa © colaboradores de OpenStreetMap (ODbL) · Fachadas: ambientCG (CC0)";
 
 const VENTANA = { src: "img/cuarto-ventana.webp", w: 2000, h: 3000, alt: "Mi escritorio junto a la ventana, con el flexo encendido al anochecer" };
 const CAMA = { src: "img/cuarto-cama.webp", w: 2560, h: 1706, alt: "Mi cama sin hacer, con el portátil encima y la mochila en el suelo" };

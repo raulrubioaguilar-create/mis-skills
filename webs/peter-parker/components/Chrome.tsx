@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CAPITULOS } from "@/content/datos";
+import { CAPITULOS, PARADAS } from "@/content/datos";
 import { scrollToId } from "./Motor";
 
 /** Línea de progreso, capítulo actual, botón de volver siempre a mano e índice. */
@@ -34,12 +34,17 @@ export default function Chrome() {
     };
   }, []);
 
-  // los capítulos de las zonas no están montados hasta que se entra: se piden al recorrido
+  // a las partes se llega balanceándose: se pide a la ciudad que vaya a su parada. A la portada o a la ciudad, se
+  // cierra la parte abierta (la ciudad vuelve a ocupar sitio) y se baja o se sube hasta allí
   const ir = (id: string) => {
     dialogo.current?.close();
-    if (document.getElementById(id)) scrollToId(id);
-    else window.dispatchEvent(new CustomEvent("pp:abrir", { detail: id }));
+    const k = PARADAS.findIndex((p) => p.id === id);
+    if (k >= 0) return void dispatchEvent(new CustomEvent("pp:ir", { detail: k }));
+    dispatchEvent(new Event("pp:volver"));
+    requestAnimationFrame(() => requestAnimationFrame(() => scrollToId(id)));
   };
+  // dentro de una parte, «Atrás» vuelve a la ciudad en esa parada; en la ciudad, a la portada
+  const enParte = PARADAS.some((p) => p.id === CAPITULOS[cap].id);
 
   return (
     <>
@@ -50,7 +55,7 @@ export default function Chrome() {
         <div ref={barra} />
       </div>
       <header className="chrome">
-        <button className="chrome-volver" onClick={() => ir(CAPITULOS[Math.max(cap - 1, 0)].id)} disabled={cap === 0} aria-label="Volver al capítulo anterior">
+        <button className="chrome-volver" onClick={() => ir(enParte ? "edificio" : "portada")} disabled={cap === 0}>
           <span aria-hidden>←</span> Atrás
         </button>
         <p className="chrome-cap" aria-live="polite">

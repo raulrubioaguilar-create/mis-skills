@@ -1,271 +1,235 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ARRANQUE, CASA, INICIO, PANTALLAS, PLANOS, ZONAS, enParada, finParada, paradaSiguiente, planoEn, sZona, tauDe, tauZona, zonaEn } from "@/lib/vuelo";
-import { deslizar, reducido } from "./Motor";
-import type { Vuelo3D } from "./vuelo3d";
-
-// lo que dice al entrar en cada plano
-const TEXTOS = [
-  ["Nueva York", "desde arriba.", "Mi ciudad."],
-  ["Abajo,", "el tráfico.", "Arriba, yo."],
-  ["Calle", "a calle,", "sin pisarla."],
-  ["El puente,", "mi atajo", "a casa."],
-  ["Queens.", "Mañana,", "examen."],
-  ["Volver", "antes que", "la tía May."],
-];
-/** Al soltar entre dos paradas sigue solo hasta la siguiente: segundos de recorrido por segundo de reloj. */
-const VELOCIDAD = 1.25;
-const limita = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+import { CREDITO_MAPA, PARADAS } from "@/content/datos";
+import { deslizar, reducido, scrollToId } from "./Motor";
+import type { Aviso, CiudadViva } from "./balanceo";
 
 type Props = {
-  /** Abre el capítulo de la zona `k` (lo monta debajo y baja hasta él). */
+  /** Con una parte abierta, la ciudad no ocupa sitio ni dibuja. */
+  plegada: boolean;
+  /** Abre la parte de la parada k. */
   onEntrar: (k: number) => void;
-  /** La zona cuyo capítulo está abierto debajo: la ciudad se corta en su parada, para bajar directo a él. */
-  abierto: number | null;
-  /** Cierra el capítulo abierto (para seguir el recorrido más allá de su parada). */
-  onCerrar: () => void;
 };
 
 /**
- * La ciudad: bajar la página es cruzar Nueva York colgado de una telaraña. La sección se queda fija y el
- * scroll lleva el recorrido (vídeo real de fondo, el muñeco 3D delante, la cámara detrás de él). Al dejar
- * de bajar, termina el balanceo hasta el siguiente sitio; en cada uno se para, te mira y puedes entrar.
+ * La ciudad: Midtown en 3D, una pantalla entera. Spider-Man se balancea de parada en parada (solo, o con el dedo) y en
+ * cada una se cuelga y enseña su tarjeta para entrar. Sin WebGL, una foto de la ciudad y las cuatro paradas como botones.
  */
-export default function Ciudad({ onEntrar, abierto, onCerrar }: Props) {
-  const pista = useRef<HTMLDivElement>(null);
+export default function Ciudad({ plegada, onEntrar }: Props) {
+  const sec = useRef<HTMLElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
-  const barra = useRef<HTMLElement>(null);
-  const abiertoRef = useRef(abierto);
-  abiertoRef.current = abierto;
-  const [vh, setVh] = useState(0);
-  const [zona, setZona] = useState<number | null>(null);
-  const [texto, setTexto] = useState<number | null>(null);
-  const [plano, setPlano] = useState(0);
-  const [inicio, setInicio] = useState(true);
+  const entrar = useRef<HTMLButtonElement>(null);
+  const viva = useRef<CiudadViva | null>(null);
+  const plegadaRef = useRef(plegada);
+  plegadaRef.current = plegada;
+  const onEntrarRef = useRef(onEntrar);
+  onEntrarRef.current = onEntrar;
   const [estado, setEstado] = useState<"cargando" | "listo" | "sin-3d">("cargando");
-  const [fallo, setFallo] = useState<string | null>(null);
-  const irRef = useRef<(k: number, max: number) => void>(() => {});
-
-  /** Hasta dónde llega la ciudad (pantallas): con un capítulo abierto, hasta su parada. */
-  const fin = (k: number | null) => (k === null ? PANTALLAS : finParada(k));
+  const estadoRef = useRef(estado);
+  estadoRef.current = estado;
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [ayuda, setAyuda] = useState<"espera" | "ver" | "fuera">("espera");
+  const [tactil, setTactil] = useState(true);
+  /** Tras elegir una parada en el índice: al llegar, el foco va a «Entrar». */
+  const enfocar = useRef(false);
+  /** Bajar a la ciudad cuando vuelva a ocupar sitio (después de cerrar la parte abierta). */
+  const aLaCiudad = useRef(false);
+  const vista = useRef({ visible: false, ratio: 0 });
+  const aplicar = useRef(() => {});
+  const [pedido, setPedido] = useState(0);
 
   useEffect(() => {
-    const el = pista.current!;
-    // con «reducir movimiento» (en muchos móviles viene puesto, o lo pone el ahorro de batería) se sigue
-    // balanceando al bajar, porque lo mueve tu dedo; lo que se quita es lo que se mueve solo
-    const sinMovimiento = reducido();
-    // el alto de pantalla se mide una vez (y al cambiar el ancho): si cambiase al esconderse la barra del
-    // móvil, el recorrido daría saltos
-    let alto = innerHeight, ancho = innerWidth;
-    setVh(alto);
-    const t0 = performance.now();
-    let motor: Vuelo3D | null = null, cargando = false, visible = false, raf = 0, antes = 0, hasta = 0, pintando = false;
-    let tau = 0, vel = 0, dir = 1, ultimaY = scrollY, ultimoScroll = 0, auto = false, dedo = false;
-    let vistos = { zona: -2, texto: -2, plano: -1, inicio: true };
+    const el = sec.current!;
+    const esTactil = matchMedia("(pointer: coarse)").matches;
+    setTactil(esTactil);
+    let vivo = true;
+    /** La parada pedida antes de que la ciudad acabe de cargar. */
+    let pendiente: number | null = null;
 
-    const arriba = () => el.getBoundingClientRect().top + scrollY;
-    const donde = () => limita(-el.getBoundingClientRect().top / alto, 0, fin(abiertoRef.current));
-    /** Lleva el scroll a la pantalla `s` de la ciudad, en `dur` s. */
-    const ir = (s: number, dur: number) => {
-      auto = dur > 0;
-      deslizar(arriba() + s * alto, sinMovimiento ? 0 : dur, () => { auto = false; });
-      despertar();
+    aplicar.current = () => {
+      const v = viva.current, { visible, ratio } = vista.current;
+      if (!v) return;
+      const activa = visible && ratio >= 0.6 && !plegadaRef.current;
+      if (visible && !plegadaRef.current) v.reanudar();
+      else v.pausar();
+      v.activa(activa);
+      if (activa) setAyuda((a) => (a === "espera" ? "ver" : a));
     };
 
-    const pintar = (ahora: number) => {
-      raf = 0;
-      if (!visible) { motor?.parar(); return; }
-      pintando = true;
-      const dt = antes ? Math.min(0.05, (ahora - antes) / 1000) : 0;
-      antes = ahora;
-      const top = el.getBoundingClientRect().top;
-      const s = donde();
-      const objetivo = tauDe(s);
-      const previo = tau;
-      // un pelín de suavizado (la rueda va a saltos); un salto grande, directo
-      tau = !dt || Math.abs(objetivo - tau) > 4 ? objetivo : tau + (objetivo - tau) * (1 - Math.exp(-dt * 14));
-      if (Math.abs(objetivo - tau) < 1e-4) tau = objetivo;
-      vel = dt ? vel + ((tau - previo) / dt - vel) * Math.min(1, dt * 10) : 0;
-      motor?.render(tau, vel, sinMovimiento ? 0 : (ahora - t0) / 1000, sinMovimiento);
-      barra.current?.style.setProperty("--p", String(s / PANTALLAS));
-
-      // al soltar entre dos paradas, sigue solo hasta la siguiente en el sentido en que iba
-      const fijo = top <= 1 && s < fin(abiertoRef.current) - 1e-3;
-      if (!sinMovimiento && !auto && !dedo && fijo && ahora - ultimoScroll > 180 && !enParada(s)) {
-        const destino = paradaSiguiente(s, dir);
-        ir(destino, limita(Math.abs(tauDe(destino) - tau) / VELOCIDAD, 0.5, 12));
-      }
-
-      // lo que cambia poco, por React
-      const z = !fijo && top > 1 ? null : zonaEn(s);
-      const pl = planoEn(tau);
-      const tx = z === null && tau - INICIO[pl] > 0.25 && tau - INICIO[pl] < 3.4 ? pl : -1;
-      const ini = s < ARRANQUE * 0.8;
-      if (vistos.zona !== (z ?? -1)) setZona(z);
-      if (vistos.texto !== tx) setTexto(tx < 0 ? null : tx);
-      if (vistos.plano !== pl) setPlano(pl);
-      if (vistos.inicio !== ini) setInicio(ini);
-      vistos = { zona: z ?? -1, texto: tx, plano: pl, inicio: ini };
-      // con movimiento reducido no se mece solo: se pinta mientras bajas y un rato después (lo que tarda el vídeo)
-      pintando = false;
-      if (!sinMovimiento || ahora < hasta) raf = requestAnimationFrame(pintar);
-    };
-    function despertar() {
-      hasta = performance.now() + 3000;
-      if (visible && !raf && !pintando) { antes = 0; raf = requestAnimationFrame(pintar); }
-    }
-    irRef.current = (k: number, max: number) => {
-      const s = donde();
-      ir(sZona(k), limita(Math.abs(tauZona(k) - tauDe(s)) / VELOCIDAD, 0.6, max));
-    };
-
-    // #depurar: las pruebas leen el recorrido
-    if (location.hash === "#depurar") Object.assign(window, { __vuelo: { get: () => ({ tau, vel, s: donde(), auto }), sZona, alto: () => alto } });
-
+    // se carga cuando está a una pantalla de verse; la portada no espera por ella
+    const tarde = setTimeout(() => setEstado((e) => (e === "cargando" ? "sin-3d" : e)), 20000);
     const cerca = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting || motor || cargando) return;
-      cargando = true;
-      // si el 3D no arranca quedan los pósters y la ruta, y se dice por qué (para poder arreglarlo)
-      const sin3d = (porque: string) => { if (!motor) { setFallo(porque); setEstado("sin-3d"); } };
-      const tarde = setTimeout(() => sin3d("no termina de cargar"), 20000);
-      import("./vuelo3d")
-        .then(({ montar }) => montar(lienzo.current!))
-        .then((m) => {
-          motor = m;
+      if (!e.isIntersecting) return;
+      cerca.disconnect();
+      import("./balanceo")
+        .then(({ arrancar }) => arrancar(lienzo.current!, { tactil: esTactil, reducido: reducido(), alAviso: setAviso }))
+        .then((v) => {
           clearTimeout(tarde);
-          setFallo(null);
+          if (!vivo) return v.destruir();
+          viva.current = v;
+          if (pendiente !== null) v.irA(pendiente);
           setEstado("listo");
-          despertar();
+          aplicar.current();
         })
-        .catch((e) => { clearTimeout(tarde); sin3d(String(e?.message ?? e).slice(0, 120)); });
+        .catch(() => {
+          clearTimeout(tarde);
+          if (vivo) setEstado("sin-3d");
+        });
     }, { rootMargin: "100% 0px" });
     cerca.observe(el);
-    const enVista = new IntersectionObserver(([e]) => { visible = e.isIntersecting; despertar(); }, { threshold: 0 });
+
+    // solo dibuja si se ve; el teclado solo la maneja si llena casi toda la pantalla
+    const enVista = new IntersectionObserver(([e]) => {
+      vista.current = { visible: e.isIntersecting, ratio: e.intersectionRatio };
+      aplicar.current();
+    }, { threshold: [0, 0.6, 1] });
     enVista.observe(el);
-    const medida = new ResizeObserver(() => {
-      motor?.resize();
-      if (innerWidth !== ancho) { ancho = innerWidth; alto = innerHeight; setVh(alto); }
-      despertar();
-    });
-    medida.observe(lienzo.current!);
 
-    // quién mueve el scroll: el usuario (y entonces manda él) o el balanceo automático
-    const alScroll = () => {
-      const y = scrollY;
-      if (y !== ultimaY) dir = Math.sign(y - ultimaY);
-      ultimaY = y;
-      ultimoScroll = performance.now();
-      despertar();
+    // a medio ver no se queda: encima de la ciudad el dedo no baja la página, así que se encaja sola
+    let quieto = 0, dedo = false;
+    const encajar = () => {
+      if (dedo || plegadaRef.current) return;
+      const r = el.getBoundingClientRect(), h = r.height || innerHeight;
+      if (Math.abs(r.top) <= 2 || r.top >= innerHeight - 2 || r.bottom <= 2) return;
+      const seVe = (Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) / h;
+      const y = seVe > 1 / 3 ? scrollY + r.top : r.top > 0 ? scrollY + r.top - innerHeight : scrollY + r.bottom;
+      deslizar(y, reducido() ? 0 : 0.5);
     };
-    const tomaElMando = () => { auto = false; ultimoScroll = performance.now(); };
-    const pone = () => { dedo = true; tomaElMando(); };
-    const quita = () => { dedo = false; ultimoScroll = performance.now(); };
-    window.addEventListener("scroll", alScroll, { passive: true });
-    window.addEventListener("wheel", tomaElMando, { passive: true });
-    window.addEventListener("keydown", tomaElMando);
-    window.addEventListener("touchstart", pone, { passive: true });
-    window.addEventListener("touchend", quita);
-    window.addEventListener("touchcancel", quita);
+    const alScroll = () => { clearTimeout(quieto); quieto = window.setTimeout(encajar, 150); };
+    const pone = () => { dedo = true; };
+    const quita = () => { dedo = false; alScroll(); };
+    addEventListener("scroll", alScroll, { passive: true });
+    addEventListener("touchstart", pone, { passive: true });
+    addEventListener("touchend", quita, { passive: true });
+    addEventListener("touchcancel", quita, { passive: true });
 
-    // desde fuera: el índice deja la ciudad en una zona; los capítulos devuelven a ella o al principio
-    const aZona = (e: Event) => ir(sZona((e as CustomEvent<number>).detail), 0);
-    const volver = () => { const k = abiertoRef.current; if (k !== null) ir(sZona(k), 1.4); };
-    const reiniciar = () => ir(0, 0);
-    window.addEventListener("pp:zona", aZona);
-    window.addEventListener("pp:volver", volver);
-    window.addEventListener("pp:reiniciar", reiniciar);
+    // desde fuera: el índice lleva balanceándose a una parada; el Cierre, a otra vuelta
+    const ir = (e: Event) => {
+      const k = (e as CustomEvent<number>).detail;
+      // sin 3D no hay balanceo: se abre directa, después de que Recorrido cierre la que hubiera (escucha el mismo evento)
+      if (estadoRef.current === "sin-3d") return queueMicrotask(() => onEntrarRef.current(k));
+      if (viva.current) viva.current.irA(k);
+      else pendiente = k;
+      enfocar.current = true;
+      aLaCiudad.current = true;
+      setPedido((n) => n + 1);
+    };
+    const reiniciar = () => {
+      viva.current?.reiniciar();
+      pendiente = null;
+      aLaCiudad.current = true;
+      setPedido((n) => n + 1);
+    };
+    addEventListener("pp:ir", ir);
+    addEventListener("pp:reiniciar", reiniciar);
 
     return () => {
-      cancelAnimationFrame(raf);
+      vivo = false;
+      clearTimeout(tarde);
+      clearTimeout(quieto);
       cerca.disconnect();
       enVista.disconnect();
-      medida.disconnect();
-      window.removeEventListener("scroll", alScroll);
-      window.removeEventListener("wheel", tomaElMando);
-      window.removeEventListener("keydown", tomaElMando);
-      window.removeEventListener("touchstart", pone);
-      window.removeEventListener("touchend", quita);
-      window.removeEventListener("touchcancel", quita);
-      window.removeEventListener("pp:zona", aZona);
-      window.removeEventListener("pp:volver", volver);
-      window.removeEventListener("pp:reiniciar", reiniciar);
-      motor?.destroy();
+      removeEventListener("scroll", alScroll);
+      removeEventListener("touchstart", pone);
+      removeEventListener("touchend", quita);
+      removeEventListener("touchcancel", quita);
+      removeEventListener("pp:ir", ir);
+      removeEventListener("pp:reiniciar", reiniciar);
+      viva.current?.destruir();
+      viva.current = null;
     };
   }, []);
 
-  /**
-   * A una zona balanceándose: desde la ruta, en 3,5 s como mucho (a toda prisa si está lejos); con «Siguiente
-   * sitio», a su ritmo. Si está más allá de un capítulo abierto, lo cierra antes.
-   */
-  const ir = (k: number, max = 3.5) => {
-    if (abierto !== null && sZona(k) > fin(abierto)) {
-      onCerrar();
-      requestAnimationFrame(() => requestAnimationFrame(() => irRef.current(k, max)));
-    } else irRef.current(k, max);
-  };
-  const seguir = () => {
-    if (zona === CASA) window.dispatchEvent(new Event("pp:reiniciar"));
-    else if (zona !== null) ir(zona + 1, 12);
-  };
+  // al plegarse o desplegarse: parar o seguir el dibujo; y, si se ha pedido, bajar a la ciudad
+  useEffect(() => {
+    aplicar.current();
+    if (!plegada && aLaCiudad.current) {
+      aLaCiudad.current = false;
+      scrollToId("edificio");
+    }
+  }, [plegada, pedido]);
 
-  const z = zona === null ? null : ZONAS[zona];
-  const n = fin(abierto) + 1;
+  // la ayuda se va sola a los 7 s de verse
+  useEffect(() => {
+    if (ayuda !== "ver") return;
+    const t = setTimeout(() => setAyuda("fuera"), 7000);
+    return () => clearTimeout(t);
+  }, [ayuda]);
+
+  const parado = !!aviso?.parado && estado === "listo";
+  const k = aviso?.objetivo ?? 0;
+  useEffect(() => {
+    if (parado && enfocar.current) {
+      enfocar.current = false;
+      entrar.current?.focus({ preventScroll: true });
+    }
+  }, [parado, k]);
+
+  const p = PARADAS[k];
   return (
-    <div ref={pista} className="pista ciudad-pista" style={{ height: vh ? `${n * vh}px` : `${n * 100}svh` }}>
-      <section id="edificio" data-capitulo="edificio" className={`escena ciudad ${estado}`} aria-label="Mi barrio: cruzando Nueva York colgado de una telaraña">
-        <h2 className="sr-only">Mi barrio</h2>
-        <p className="sr-only">
-          Al bajar la página cruzo Nueva York de telaraña en telaraña, sobre vídeo real de la ciudad. Por el
-          camino hay cinco sitios; en cada uno me paro y puedes entrar. También puedes ir directo con la ruta.
+    <section
+      ref={sec}
+      id="edificio"
+      data-capitulo="edificio"
+      className={`ciudad3d ${estado}`}
+      hidden={plegada}
+      aria-labelledby="ciudad-titulo"
+      onPointerDown={() => setAyuda("fuera")}
+    >
+      <h2 id="ciudad-titulo" className="sr-only">Mi barrio</h2>
+      <p className="sr-only">
+        Nueva York en 3D: cruzo Midtown colgado de una telaraña, de Times Square al Empire State. Hay cuatro paradas; al
+        llegar a cada una me quedo colgado y puedes entrar. Si no tocas nada voy solo. Con el teclado: espacio para la
+        telaraña, A y D o las flechas para girar, W o la flecha arriba para una pirueta. El índice de arriba también te
+        lleva a cualquier parada.
+      </p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="ciudad3d-poster" src="ciudad/poster.webp" alt="" aria-hidden draggable={false} />
+      <canvas ref={lienzo} className="ciudad3d-lienzo" aria-hidden />
+
+      {estado === "listo" && aviso && !aviso.parado && (
+        <p className="ciudad3d-cartel" aria-hidden>
+          <span>{p.titulo} · {aviso.distancia} m</span>
+          {aviso.auto && <span className="ciudad3d-auto">Piloto automático</span>}
         </p>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="ciudad-poster" src={`img/ciudad/${PLANOS[plano].id}.webp`} alt="" aria-hidden draggable={false} />
-        <canvas ref={lienzo} className="escena-lienzo" aria-hidden />
+      )}
 
-        {TEXTOS.map((lineas, j) => (
-          <div key={j} className={`cine-texto ${texto === j ? "activo" : ""}`} aria-hidden>
-            {lineas.map((ln, m) => (
-              <span key={m} className="cine-linea" style={{ "--n": m } as React.CSSProperties}>
-                <span className={`cine-banda ${m % 2 ? "marina" : ""}`} />
-                <span className="cine-palabra f-display">{ln}</span>
-              </span>
-            ))}
-          </div>
-        ))}
-
-        <p className={`ciudad-ayuda ${inicio && estado !== "cargando" ? "ver" : ""}`} aria-hidden={!inicio}>
-          {fallo ? `El 3D no arranca aquí: ${fallo}` : "Baja y cruzamos Nueva York"}
-          <span className="ciudad-flecha" aria-hidden>↓</span>
+      {estado === "listo" && (
+        <p className={`ciudad3d-ayuda ${ayuda === "ver" && !parado ? "ver" : ""}`} aria-hidden>
+          {tactil ? (
+            <>Mantén el dedo: telaraña · Suelta: vuela<br />Desliza a los lados: gira · Hacia arriba: pirueta</>
+          ) : (
+            <>Mantén pulsado o espacio: telaraña · Suelta: vuela<br />Arrastra a los lados o A/D: gira · W: pirueta</>
+          )}
         </p>
+      )}
 
-        {z && (
-          <div className="ciudad-tarjeta" role="group" aria-label={`Has llegado: ${z.titulo}`} key={zona}>
-            <p className="ciudad-lugar">{z.lugar}</p>
-            <h3 className="f-display">{z.titulo}</h3>
-            <div className="ciudad-botones">
-              <button className="ciudad-entrar" onClick={() => onEntrar(zona!)}>Entrar</button>
-              <button className="ciudad-seguir" onClick={seguir}>{zona === CASA ? "Otra vuelta" : "Siguiente sitio"}</button>
-            </div>
+      {parado && (
+        <div className="ciudad-tarjeta" role="group" aria-label={`Has llegado: ${p.titulo}`} key={k}>
+          <p className="ciudad-lugar">{p.lugar}</p>
+          <h3 className="f-display">{p.titulo}</h3>
+          <div className="ciudad-botones">
+            <button ref={entrar} className="ciudad-entrar" onClick={() => onEntrar(k)}>Entrar</button>
+            {k < PARADAS.length - 1 && (
+              <button className="ciudad-seguir" onClick={() => viva.current?.irA(k + 1)}>Seguir</button>
+            )}
           </div>
-        )}
+        </div>
+      )}
 
-        <nav ref={barra} className="ciudad-ruta" aria-label="La ruta">
-          <div className="ciudad-ruta-linea" aria-hidden><div /></div>
-          <ol>
-            {ZONAS.map((zz, k) => (
-              <li key={zz.id} style={{ left: `${(sZona(k) / PANTALLAS) * 100}%` }}>
-                <button onClick={() => (zona === k ? onEntrar(k) : ir(k))} aria-current={zona === k ? "location" : undefined}>
-                  <span className="ciudad-ruta-punto" aria-hidden />
-                  <span className="ciudad-ruta-nombre">{zz.titulo}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
+      {estado === "sin-3d" && (
+        <nav className="ciudad3d-paradas" aria-label="Las paradas">
+          <p>Aquí no se puede dibujar la ciudad en 3D. Elige una parada:</p>
+          {PARADAS.map((pp, i) => (
+            <button key={pp.id} onClick={() => onEntrar(i)}>
+              <span>{pp.titulo}</span>
+              <span className="ciudad3d-lugar">{pp.lugar}</span>
+            </button>
+          ))}
         </nav>
+      )}
 
-        <div className="franja franja-arriba" aria-hidden />
-        <div className="franja franja-abajo" aria-hidden />
-      </section>
-    </div>
+      <p className="ciudad3d-credito">{CREDITO_MAPA}</p>
+    </section>
   );
 }
