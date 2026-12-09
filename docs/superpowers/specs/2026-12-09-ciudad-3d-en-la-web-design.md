@@ -8,8 +8,10 @@ La web de Peter Parker (`webs/peter-parker`) tiene ahora una portada y una ciuda
 
 El usuario probó un prototipo aparte (artefacto `2eab2fbc…`, código en el scratchpad `calle/`) en el que **él maneja** a Spider-Man por el Manhattan real, de Times Square al Empire State: mantener el dedo = telaraña, soltar = vuela, deslizar a los lados = gira, hacia arriba = pirueta, y piloto automático si no toca. Le gustó y pide:
 
-1. «Completa la web»: ese juego pasa a ser la ciudad de la web.
+1. «Completa la web»: esa ciudad 3D pasa a ser la ciudad de la web.
 2. «Quita la tienda»: fuera entera.
+
+**No es un juego** (palabras del usuario): es la forma de moverse por la web. **A cada parte se llega balanceándose**; nada te lleva a una parte de golpe. En los textos de la web no aparece la palabra «juego».
 
 Eligió la opción **A**: la ruta tiene paradas, una por parte. Al llegar a una, Spider-Man se queda colgado y sale un botón para entrar; la parte se abre y, al cerrarla, se sigue hacia la siguiente. En el Empire State, «Hasta mañana».
 
@@ -44,8 +46,8 @@ Es su web personal de portafolio: se juzga la sensación (que parezca una pelíc
 ## 3. Objetivos, no objetivos y anti-objetivos
 
 **Objetivos**
-- El juego del prototipo, tal cual se maneja hoy, es la ciudad de la web, con sus edificios reales, coches, tiendas a pie de calle, piruetas y piloto automático.
-- Cuatro paradas en la ruta, cada una abre su parte; el índice sigue abriendo cualquiera.
+- La ciudad 3D del prototipo, tal cual se maneja hoy, es la ciudad de la web, con sus edificios reales, coches, tiendas a pie de calle, piruetas y piloto automático.
+- Cuatro paradas en la ruta, cada una abre su parte; el índice te lleva balanceándote a cualquiera de ellas.
 - La tienda desaparece sin dejar rastro: parada, sección, línea del índice, textos, imágenes, estilos y la descripción de la página.
 - Se maneja bien en el iPhone (la app de Claude): fluido, sin quedarse atrapado.
 
@@ -71,9 +73,9 @@ Es su web personal de portafolio: se juzga la sensación (que parezca una pelíc
 
 ## 5. Enfoques considerados
 
-1. **Meter el juego dentro de la web (elegido).** El código del prototipo pasa al proyecto: la física como lógica pura en `lib/`, el dibujo en `components/`, y la ciudad (sección React) lo carga al acercarse. Las paradas hablan con `Recorrido` por las mismas funciones que hoy. Una sola web, carga única, el índice funciona con todo.
-2. **El prototipo como página aparte metida en un iframe.** Más rápido de montar, pero dos copias de three.js y del muñeco, avisos entre ventanas para abrir partes, y el índice y la barra no saben dónde está el juego.
-3. **Rehacerlo con React Three Fiber.** Dependencia nueva y reescribir un juego que ya funciona, sin nada que se vea mejor.
+1. **Meter la ciudad 3D dentro de la web (elegido).** El código del prototipo pasa al proyecto: la física como lógica pura en `lib/`, el dibujo en `components/`, y la ciudad (sección React) lo carga al acercarse. Las paradas hablan con `Recorrido` por las mismas funciones que hoy. Una sola web, carga única, el índice funciona con todo.
+2. **El prototipo como página aparte metida en un iframe.** Más rápido de montar, pero dos copias de three.js y del muñeco, avisos entre ventanas para abrir partes, y el índice y la barra no saben dónde está Spider-Man.
+3. **Rehacerlo con React Three Fiber.** Dependencia nueva y reescribir algo que ya funciona, sin nada que se vea mejor.
 
 El usuario delegó el cómo; se elige el 1 por ser una sola web y reutilizar todo lo probado.
 
@@ -111,26 +113,27 @@ Lo marcado *(mío)* lo decidí yo; se puede corregir.
 
 ### 7.3 Abrir y cerrar una parte
 - «Entrar» abre la parte igual que hoy en `Recorrido` (se monta su `Escena` del cuarto y su contenido debajo, y la página baja hasta ella), con un cambio: **mientras la parte está abierta, la ciudad se pliega** (deja de ocupar sitio en la página y deja de dibujar) *(mío)*. Así nunca queda media ciudad en pantalla donde el dedo no puede bajar la página.
-- Al final de cada parte, «Volver a la ciudad ↑»: se desmonta la parte, la ciudad vuelve a pantalla completa en esa parada y el juego sigue hacia la siguiente.
+- Al final de cada parte, «Volver a la ciudad ↑»: se desmonta la parte, la ciudad vuelve a pantalla completa en esa parada y Spider-Man sigue hacia la siguiente.
 - En el Cierre, el botón es «Otra vuelta por la ciudad»: vuelve a empezar en Times Square.
 - Hoy la parte se cierra sola al subir por encima de ella; eso se quita *(mío)*: se vuelve con el botón o con «Atrás» del menú.
 
 ### 7.4 Entrar y salir de la ciudad
 - La página es: portada y debajo la ciudad (`data-capitulo="edificio"`, «Mi barrio»), que mide exactamente una pantalla (`100svh`).
-- Encima de la ciudad el dedo maneja el juego y no baja la página (`touch-action: none` en el lienzo). Para no quedar a medias: si el scroll se para con la ciudad a medio ver, se desliza sola hasta llenar la pantalla cuando se ve más de un tercio, y si no, vuelve a la portada *(mío)*.
-- Salidas siempre visibles: la barra de arriba (`Chrome`): «Atrás» lleva a la portada e «Índice» abre cualquier parte. El cartel del juego va por debajo de esa barra para no taparla.
+- Encima de la ciudad el dedo maneja a Spider-Man y no baja la página (`touch-action: none` en el lienzo). Para no quedar a medias: si el scroll se para con la ciudad a medio ver, se desliza sola hasta llenar la pantalla cuando se ve más de un tercio, y si no, vuelve a la portada *(mío)*.
+- Salidas siempre visibles: la barra de arriba (`Chrome`): «Atrás» lleva a la portada e «Índice» te lleva balanceándote a cualquier parte. El cartel de la próxima parada va por debajo de esa barra para no taparla.
 - En ordenador: ratón (mantener = telaraña, arrastrar = girar), teclado (espacio, A/D o flechas, W o flecha arriba = pirueta) y la rueda baja o sube la página con normalidad.
 
 ### 7.5 Índice y barra de capítulos
 - `CAPITULOS` queda: Hola (portada), Mi barrio (la ciudad), Mis fotos, Con y sin máscara, Mis trajes, Hasta mañana. La barra cuenta 1/6 … 6/6.
-- Abrir una parte desde el índice deja el juego en la parada de esa parte; al volver, sigue desde ahí.
+- **El índice no salta a la parte:** elegir una parte en el índice (o «Saltar al final») lleva a la ciudad y Spider-Man se balancea solo hasta esa parada, pasando de largo las de en medio. Al llegar sale su tarjeta con el foco en «Entrar». Si eliges una parada que ya has dejado atrás, da la vuelta y va hacia ella *(mío)*.
+- **«Atrás» dentro de una parte** vuelve a la ciudad en esa parada (no salta a la parte anterior). En la ciudad, «Atrás» lleva a la portada *(mío)*.
 
 ### 7.6 Sin 3D
-- Si el navegador no tiene WebGL o la carga falla, la ciudad enseña una foto fija de la ciudad (una captura del propio juego desde Times Square, guardada como webp) con las cuatro paradas como botones que abren cada parte *(mío)*. La misma foto sirve de fondo mientras carga.
+- Si el navegador no tiene WebGL o la carga falla, la ciudad enseña una foto fija de la ciudad (una captura de la propia ciudad 3D desde Times Square, guardada como webp) con las cuatro paradas como botones que abren cada parte *(mío; es la única excepción a «se llega balanceándose», porque sin 3D no hay balanceo)*. La misma foto sirve de fondo mientras carga.
 - Con «reducir movimiento» se sigue jugando (lo mueve el dedo), pero sin líneas de viento, sin piruetas automáticas, sin inclinar la cámara y sin el cambio de ángulo con la velocidad *(mío)*.
 
 ### 7.7 Carga y peso
-- El juego (three.js, el muñeco, la física y el dibujo) se carga con `import()` cuando la ciudad está a una pantalla de verse; la portada no espera por él.
+- La ciudad 3D (three.js, el muñeco, la física y el dibujo) se carga con `import()` cuando la ciudad está a una pantalla de verse; la portada no espera por él.
 - Los datos del mapa pasan de `datos-ciudad.ts` a `public/ciudad/datos.json` (unos 740 KB, se piden con `fetch`); las texturas a `public/ciudad/tex/` (11 fachadas, acera y asfalto, unos 1,6 MB).
 - El bucle de dibujo se para cuando la ciudad no se ve, cuando hay una parte abierta y cuando la pestaña está oculta.
 - Presupuesto en el iPhone *(mío)*: como en el prototipo (pixel ratio ≤ 1,5, sombras de 1024, ≤ 420 coches circulando y ≤ 300 aparcados). Si en el iPhone real va a tirones, lo primero que se baja es el número de coches y luego las sombras.
@@ -144,15 +147,15 @@ Lo marcado *(mío)* lo decidí yo; se puede corregir.
 | Prototipo (`scratchpad/calle/`) | En la web |
 |---|---|
 | `fisica.ts` (física, ruta, piloto, colgarse) | `lib/ciudad.ts`, pura y con tests; recibe los datos del mapa como parámetro en vez de importarlos |
-| `main.ts` (escena, edificios, pantallas de Times Square, poses, piruetas, cámara, entrada) | `components/juego/` en piezas: escena y edificios, cámara y muñeco, entrada |
-| `coches.ts` | `components/juego/coches.ts` |
+| `main.ts` (escena, edificios, pantallas de Times Square, poses, piruetas, cámara, entrada) | `components/balanceo/` en piezas: escena y edificios, cámara y muñeco, entrada |
+| `coches.ts` | `components/balanceo/coches.ts` |
 | `datos-ciudad.ts` | `public/ciudad/datos.json` |
 | `web/tex/*.webp` | `public/ciudad/tex/` |
 | `osm2ciudad.py` | `scripts/osm2ciudad.py` (para regenerar el mapa; necesita las 4 descargas de OSM que se explican en su cabecera) |
 
 El prototipo vive en el scratchpad de la sesión (`/tmp/claude-0/s/895223640025/scratchpad/calle/`), que puede borrarse: lo primero es copiarlo al repo *(mío)*.
 
-El juego expone a la sección React lo mínimo: arrancar en un lienzo, pausar y seguir, ir a una parada, empezar de nuevo y avisar de «he llegado a la parada k».
+La ciudad 3D expone a la sección React lo mínimo: arrancar en un lienzo, pausar y seguir, ir balanceándose a una parada, empezar de nuevo y avisar de «he llegado a la parada k».
 
 ### 7.10 Créditos
 - Al pie del Cierre y en `CREDITOS.md`: «Mapa © colaboradores de OpenStreetMap (ODbL) · Fachadas: ambientCG (CC0)», y se quitan los créditos de lo borrado (fotos de la tienda y vídeos de la ciudad).
@@ -167,9 +170,10 @@ El juego expone a la sección React lo mínimo: arrancar en un lienzo, pausar y 
   - Tras «seguir» desde una parada va a la siguiente y no vuelve a la anterior.
 - **Test de los coches:** dos coches del mismo carril nunca se pisan, tampoco al dar la vuelta al final del tramo.
 - **En el navegador** (iPhone 13 emulado, Playwright, como `prueba.mjs` del prototipo):
-  - Carga sin errores y el dedo maneja el juego.
+  - Carga sin errores y el dedo maneja a Spider-Man.
   - Se llega a «Mis fotos», «Entrar» abre la parte y «Volver a la ciudad» sigue hacia la siguiente.
-  - El índice abre «Mis trajes».
+  - Elegir «Mis trajes» en el índice hace que Spider-Man se balancee hasta Herald Square y allí sale su tarjeta; no se abre la parte sin llegar.
+  - «Atrás» dentro de una parte vuelve a la ciudad.
   - La barra de arriba siempre se ve.
   - No queda nada de la tienda: buscar «tienda» en `out/` no debe dar nada visible.
   - Capturas de cada paso.
@@ -177,7 +181,7 @@ El juego expone a la sección React lo mínimo: arrancar en un lienzo, pausar y 
 
 ## 9. Lo que queda al constructor
 
-- Cómo partir `main.ts` en piezas y nombres de archivos dentro de `components/juego/`.
+- Cómo partir `main.ts` en piezas y nombres de archivos dentro de `components/balanceo/`.
 - El ajuste fino de dónde exactamente se cuelga en cada parada (que no quede pegado a una pared rara) y del encuadre de la cámara al llegar.
 - El diseño de la tarjeta de parada con los estilos que ya tiene la web (tipografía `f-display`, rojo y marino).
 - Si `Recorrido` y `Ciudad` se funden en un solo componente o siguen separados.
