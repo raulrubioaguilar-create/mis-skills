@@ -6,10 +6,10 @@ import Chrome from "@/components/Chrome";
 
 export const metadata: Metadata = {
   title: "Peter Parker — Queens, NY",
-  description: "La web personal de Peter Parker: bajas y cruzas Nueva York con él de telaraña en telaraña hasta sus fotos, sus trajes y una tienda de exposición. Ejercicio de diseño sin fines comerciales.",
+  description: "La web personal de Peter Parker: bajas a Nueva York y la cruzas de telaraña en telaraña hasta sus fotos, su doble vida y sus trajes. Ejercicio de diseño sin fines comerciales.",
   other: {
     "claude:search":
-      "Web personal de un personaje que se recorre con el scroll: sobre vídeo real de Nueva York, al bajar un muñeco enmascarado se balancea de telaraña en telaraña con la cámara detrás, sale de una azotea frente al skyline, cae en picado sobre una avenida, cruza calles y el puente de Manhattan y entra por la ventana de su cuarto en Queens. En cada parada se queda colgado y se puede entrar: sus fotos, su doble vida, sus trajes y una tienda de exposición. Portada con un retrato sobre el que se pinta una máscara con el ratón. Estilo cine, rojo y marino.",
+      "Web personal de un personaje: una Nueva York en 3D hecha con el mapa real de OpenStreetMap, de Times Square al Empire State, que se cruza balanceándose de telaraña en telaraña con un muñeco enmascarado y la cámara detrás. Mantienes el dedo o la tecla para avanzar; en cada parada se queda colgado y puedes entrar: sus fotos, su doble vida, sus trajes y el cierre. Portada con un retrato sobre el que se pinta una máscara con el ratón. Estilo cine, rojo y marino.",
   },
 };
 

@@ -85,17 +85,6 @@ export const MOCHILA_PLANOS: Plano[] = [
   },
 ];
 
-export const COLGADOR_PLANOS: Plano[] = [
-  {
-    src: "img/colgador.webp", w: 2560, h: 1924, alt: "Una sudadera blanca colgada en una cuerda junto a unos vaqueros",
-    desde: { x: 0.5, y: 0.5, zoom: 1.05 }, hasta: { x: 0.6, y: 0.45, zoom: 1.6 },
-    titulo: "El colgador",
-    texto: "Ned dice que deberíamos vender sudaderas. Ned tiene ideas.",
-    hotspot: { x: 0.6, y: 0.42, label: "Ver la tienda", destino: "tienda" },
-    salida: { x: 0.6, y: 0.45 },
-  },
-];
-
 export type Foto = { src: string; w: number; h: number; alt: string; pie: string };
 
 export const FOTOS: Foto[] = [
@@ -122,13 +111,7 @@ export const TRAJES: { v: Variante; nombre: string; ano: string; linea: string }
   { v: "ahora", nombre: "El de ahora", ano: "2021", linea: "Cosido a mano de madrugada, rombo a rombo. Es el que me queda." },
 ];
 
-export const TIENDA = [
-  { id: "sudadera", nombre: "Sudadera «Vecino amable»", precio: "48 €", foto: "img/tienda-sudadera.webp", alt: "Sudadera blanca con capucha", tallas: ["S", "M", "L", "XL"], texto: "La que llevo debajo cuando hace frío arriba. Algodón grueso, bolsillo canguro para la cámara.", grafico: { x: 0.5, y: 0.36, w: 0.22 } },
-  { id: "gorra", nombre: "Gorra «2:14»", precio: "24 €", foto: "img/tienda-gorra.webp", alt: "Gorra blanca de rejilla", tallas: ["Única"], texto: "Para cuando no puedes llevar máscara pero tampoco quieres que te reconozcan.", grafico: { x: 0.43, y: 0.42, w: 0.2 } },
-  { id: "bolsa", nombre: "Bolsa «Fotos Parker»", precio: "18 €", foto: "img/tienda-bolsa.webp", alt: "Bolsa de tela de algodón crudo", tallas: ["Única"], texto: "Caben una cámara, dos carretes y un traje doblado. Lo he comprobado.", grafico: { x: 0.5, y: 0.6, w: 0.32 } },
-];
-
 export const CREDITOS =
-  "Fotos de escenarios: Jason Leung, Annie Spratt, Krišjānis Kazaks, Mediamodifier, Brando Makes Branding, Clay LeConey, Harry Gillen, Bobby Stef, Colin Avery, Jason Zeis, Jose Figueroa, Chris Linnett, Arthur Hutterer y Brooke Balentine en Unsplash.";
+  `Fotos: Annie Spratt, Krišjānis Kazaks, Colin Avery, Jason Zeis, Jose Figueroa, Chris Linnett, Arthur Hutterer, Clay LeConey y Brooke Balentine en Unsplash. ${CREDITO_MAPA}.`;
 export const AVISO =
   "Ejercicio de diseño sin fines comerciales. Peter Parker y Spider-Man pertenecen a sus titulares; esta web no está afiliada ni respaldada por ellos. El traje, la figura y las máscaras son un diseño original.";
