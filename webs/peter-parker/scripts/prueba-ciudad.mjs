@@ -101,6 +101,9 @@ await paso("4. llega a «Mis fotos» y entra", async () => {
   await t.getByRole("button", { name: "Entrar" }).click();
   await pag.waitForSelector("#escritorio", { timeout: 5000 });
   exige(!(await ciudadVisible(pag)), "la ciudad sigue ocupando sitio");
+  await pag.waitForTimeout(1000); // ya ha bajado a la parte
+  const tapada = await pag.evaluate(() => [...document.querySelectorAll("#escritorio .escena-velo")].some((v) => Number(getComputedStyle(v).opacity) > 0.5));
+  exige(!tapada, "la parte se abre tapada por un velo de color");
 });
 
 await paso("5. con la parte abierta, el espacio no maneja", async () => {

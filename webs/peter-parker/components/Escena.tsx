@@ -15,8 +15,6 @@ type Props = {
   planos: Plano[];
   /** Color al que funde la salida (el fondo de la sección siguiente). Sin él, no hay tramo de salida. */
   colorSalida?: string;
-  /** Color del que sale al entrar (el final de la sección anterior). */
-  colorEntrada?: string;
   /** Alto de pantalla por tramo, en vh. */
   tramo?: number;
   onFrame?: (c: FrameCtx) => void;
@@ -27,14 +25,13 @@ type Props = {
 const mixFoco = (a: Foco, b: Foco, t: number): Foco => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), zoom: lerp(a.zoom, b.zoom, t) });
 const easeInCubic = (t: number) => t * t * t;
 
-export default function Escena({ id, capitulo, planos, colorSalida, colorEntrada, tramo = 140, onFrame, children, etiqueta }: Props) {
+export default function Escena({ id, capitulo, planos, colorSalida, tramo = 140, onFrame, children, etiqueta }: Props) {
   const sec = useRef<HTMLElement>(null);
   const pista = useRef<HTMLDivElement>(null);
   const capas = useRef<(HTMLDivElement | null)[]>([]);
   const titulos = useRef<(HTMLDivElement | null)[]>([]);
   const spots = useRef<(HTMLButtonElement | null)[]>([]);
   const velo = useRef<HTMLDivElement>(null);
-  const veloEntrada = useRef<HTMLDivElement>(null);
   const n = planos.length + (colorSalida ? 1 : 0);
 
   useEffect(() => {
@@ -132,7 +129,6 @@ export default function Escena({ id, capitulo, planos, colorSalida, colorEntrada
         }
       });
       if (velo.current) velo.current.style.opacity = String(veloO);
-      if (veloEntrada.current) veloEntrada.current.style.opacity = String(seg.i === 0 && seg.phase === "travel" ? 1 - smooth(seg.t / 0.35) : 0);
       onFrame?.({ seg, view, frames: fotos, planos });
     };
 
@@ -212,7 +208,6 @@ export default function Escena({ id, capitulo, planos, colorSalida, colorEntrada
       )}
       <div className="franja franja-arriba" aria-hidden />
       <div className="franja franja-abajo" aria-hidden />
-      {colorEntrada && <div ref={veloEntrada} className="escena-velo" style={{ background: colorEntrada, opacity: 1 }} aria-hidden />}
       {colorSalida && <div ref={velo} className="escena-velo" style={{ background: colorSalida }} aria-hidden />}
     </section>
     </div>

@@ -11,14 +11,13 @@ import { CAMA_PLANOS, ESCRITORIO, MOCHILA_PLANOS, PARADAS } from "@/content/dato
 import { scrollToId } from "./Motor";
 
 const NOCHE = "#0b0d12";
-const CUARTO = "#232523";
 const PAPEL = "#f1ece3";
 
 // lo que hay dentro de cada parada: su escena de cámara y su capítulo
 const PARTES: Record<string, ReactNode> = {
   escritorio: (
     <>
-      <Escena id="escritorio" capitulo="escritorio" planos={ESCRITORIO} colorEntrada={CUARTO} colorSalida={NOCHE} etiqueta="Mi escritorio" />
+      <Escena id="escritorio" capitulo="escritorio" planos={ESCRITORIO} colorSalida={NOCHE} etiqueta="Mi escritorio" />
       <Fotos />
     </>
   ),
