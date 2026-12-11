@@ -58,6 +58,11 @@ button:active,.seg label:active span{transform:scale(.96)}
 #stage.grab{cursor:grab;touch-action:none}#stage.drag{cursor:grabbing}
 .hint{text-align:center;margin:4px 0 0;font-size:14px;color:#1d1a22cc}
 .ctrl>p{margin:10px 0 0;color:var(--soft)}
+.aviso{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:14px 16px;border-radius:8px;background:#fff;border:2px solid var(--purple)}
+.aviso[hidden]{display:none}
+.aviso svg{width:24px;height:24px;flex:none;color:var(--accent);margin-top:1px}
+.aviso b{display:block}.aviso p{margin:2px 0 0;font-size:15px}
+.aviso .warn{color:var(--accent);font-weight:700;margin-top:8px}
 fieldset{border:0;padding:0;margin:22px 0 0}
 legend,.lbl{font-weight:700;font-size:14px;margin-bottom:8px;padding:0}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
@@ -142,6 +147,10 @@ footer p{margin:0}
   <div class="mat" id="mat">
    <svg id="stage" viewBox="0 0 400 455" tabindex="0" role="img" aria-label="Vista previa de la chapa"></svg>
    <p class="hint" id="hint"></p>
+   <div class="aviso" id="aviso" role="note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v5m0 3v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <div><b>Respeta los márgenes de seguridad</b><p>Todo lo importante de tu foto (caras, textos, logos) tiene que quedar dentro de la línea discontinua. Lo que quede fuera puede cortarse o quedar en el borde curvo de la chapa.</p><p class="warn" id="cover" hidden>La imagen no cubre toda la chapa: quedarán zonas en blanco. Sube el zoom o céntrala.</p></div>
+   </div>
   </div>
   <div class="ctrl">
    <h2 id="edName"></h2>
@@ -153,13 +162,13 @@ footer p{margin:0}
    <p class="pr"><span id="edS"></span><strong id="edPrice"></strong></p>
    <div class="up">
     <h3>Prueba tu diseño</h3>
-    <p>Sube una imagen desde tu móvil u ordenador. Se queda al cambiar de pestaña, para que compares cómo queda en cada producto. La imagen no sale de tu dispositivo.</p>
+    <p>Sube una imagen desde tu móvil u ordenador. Se aplica solo a este producto (<span id="upName"></span>): en cada pestaña puedes probar una distinta. La imagen no sale de tu dispositivo.</p>
     <label class="drop" id="drop"><input class="vh" type="file" id="file" accept="image/*"><b>Subir tu diseño</b><span>JPG, PNG, WebP o GIF. También puedes arrastrarla aquí o sobre la chapa.</span></label>
     <p id="msg" role="status"></p>
     <div class="sl"><label for="zoom">Zoom</label><input type="range" id="zoom" min="30" max="400" value="100"><output id="zoomO" for="zoom">100 %</output></div>
     <div class="sl"><label for="rot">Giro</label><input type="range" id="rot" min="-180" max="180" value="0"><output id="rotO" for="rot">0°</output></div>
     <div class="btns"><button class="btn" id="center" type="button">Centrar</button><button class="btn" id="remove" type="button">Quitar imagen</button></div>
-    <label class="chk"><input type="checkbox" id="guide" checked><span>Ver zona segura<small>Deja textos y caras dentro de la línea discontinua: el borde de la chapa se curva al fabricarla.</small></span></label>
+    <label class="chk"><input type="checkbox" id="guide" checked><span>Ver línea de zona segura<small>Ocúltala para ver cómo queda la chapa terminada.</small></span></label>
     <p class="fine">Vista previa orientativa: el color y el encuadre final pueden variar ligeramente en la impresión.</p>
    </div>
   </div>
@@ -169,7 +178,7 @@ footer p{margin:0}
 <section class="band disenos" id="disenos" aria-labelledby="diT">
  <div class="wrap">
   <h2 id="diT">Nuestros diseños</h2>
-  <p>Series de diseños propios de Esteo Comunica. Pulsa un diseño para verlo en cualquier producto.</p>
+  <p>Series de diseños propios de Esteo Comunica. Pulsa un diseño para verlo en el producto que tengas abierto.</p>
   <div id="series"></div>
  </div>
 </section>
@@ -206,15 +215,19 @@ const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const LOGO=$('.logo').src, stage=$('#stage'), tabs=$('#productos');
 const size=Object.fromEntries(P.map(p=>[p.id,Object.keys(p.sizes)[0]]));
-const st={img:null,z:1,r:0,dx:0,dy:0,guide:true};
+const D=Object.fromEntries(P.map(p=>[p.id,{img:null,z:1,r:0,dx:0,dy:0}])); // diseño propio de cada producto
 const isId=h=>P.some(p=>p.id===h);
 let cur=isId(location.hash.slice(1))?location.hash.slice(1):'chapa', side='front';
+let st=D[cur], guide=true; // st: diseño del producto abierto
+const pn=()=>P.find(x=>x.id===cur).name.toLowerCase();
 const pr=(p,s)=>p.sizes[s]+' €';
 const R=s=>150*s/58; // radio en el dibujo: 58 mm = 150, 45 mm a la misma escala
-const tf=()=>`translate(${st.dx} ${st.dy}) rotate(${st.r}) scale(${st.z})`;
+const tf=(o=st)=>`translate(${o.dx} ${o.dy}) rotate(${o.r}) scale(${o.z})`;
+// ¿cubre la imagen (girada y desplazada) todo el círculo de la cara (radio 100)?
+const covers=o=>{if(!o.img)return true;const a=o.r*Math.PI/180,c=Math.cos(a),s=Math.sin(a),px=-o.dx*c-o.dy*s,py=o.dx*s-o.dy*c;return Math.abs(px)+100<=o.img.W*o.z/2+.5&&Math.abs(py)+100<=o.img.H*o.z/2+.5};
 
 function badge(p,i,s,sd,u,dim,im){
- const cy=225,r=R(s),k=r/100,kk=r/150,img=st.img,front=sd==='front';
+ const cy=225,r=R(s),k=r/100,kk=r/150,o=D[p.id],img=o.img,front=sd==='front';
  const defs=`<defs><clipPath id="c${u}"><circle r="100"/></clipPath>
 <radialGradient id="g${u}" cx=".34" cy=".28" r=".78"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".84" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient>
 <linearGradient id="m${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f5f6"/><stop offset=".5" stop-color="#8f989d"/><stop offset="1" stop-color="#dfe3e5"/></linearGradient>
@@ -225,12 +238,12 @@ function badge(p,i,s,sd,u,dim,im){
  if(!front&&p.id==='espejo')c=`<circle r="100" fill="url(#e${u})"/><path d="M-100-30L-30-100H5L-100 5ZM-75 70L70-75L84-61L-61 84Z" fill="#fff" opacity=".55"/>`;
  else if(!front)c=`<circle r="100" fill="url(#m${u})"/><circle r="86" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="2"/><path d="M-50-62h100a17 17 0 0 1 0 34h-100a17 17 0 0 1 0-34z" fill="#26232b"/><rect x="-24" y="-38" width="48" height="10" rx="3" fill="#b9c1c5"/>`;
  else if(im)c=`<rect x="-100" y="-100" width="200" height="200" fill="#fff"/><image href="${im}" x="-100" y="-100" width="200" height="200" preserveAspectRatio="xMidYMid slice"/>`;
- else if(img)c=`<rect x="-100" y="-100" width="200" height="200" fill="#fff"/><image class="art" href="${img.url}" x="${-img.W/2}" y="${-img.H/2}" width="${img.W}" height="${img.H}" transform="${tf()}" preserveAspectRatio="none"/>`;
+ else if(img)c=`<rect x="-100" y="-100" width="200" height="200" fill="#fff"/><image class="art" data-p="${p.id}" href="${img.url}" x="${-img.W/2}" y="${-img.H/2}" width="${img.W}" height="${img.H}" transform="${tf(o)}" preserveAspectRatio="none"/>`;
  else c=`<circle r="100" fill="${i%2?'#fff':'#b473d5'}"/><circle r="84" fill="none" stroke="${i%2?'#aad4b0':'#1d1a22'}" stroke-opacity="${i%2?1:.2}" stroke-width="${i%2?6:2}"/><image href="${LOGO}" x="-40" y="-60" width="80" height="120"/>`;
- const guide=front&&dim&&st.guide?`<circle r="86" fill="none" stroke="#1d1a22" stroke-opacity=".4" stroke-width="3" vector-effect="non-scaling-stroke"/><circle r="86" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="7 6" vector-effect="non-scaling-stroke"/>`:'';
+ const gl=front&&dim&&guide?`<circle r="86" fill="none" stroke="#1d1a22" stroke-opacity=".4" stroke-width="3" vector-effect="non-scaling-stroke"/><circle r="86" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="7 6" vector-effect="non-scaling-stroke"/>`:'';
  const y=cy+r+32;
  const dm=dim?`<path d="M${200-r} ${y}H${200+r}M${200-r} ${y-8}v16M${200+r} ${y-8}v16" stroke="currentColor" stroke-width="2"/><text x="200" y="${y+28}" text-anchor="middle" fill="currentColor" font-size="18" font-family="DM Sans,sans-serif">${s} mm de diámetro</text>`:'';
- return defs+ring+`<g transform="translate(200 ${cy}) scale(${k})"><circle cx="4" cy="9" r="100" fill="#000" opacity=".25" filter="url(#f${u})"/><g clip-path="url(#c${u})">${c}</g>${front?`<circle r="100" fill="url(#g${u})"/>`:''}<circle r="99.5" fill="none" stroke="#000" stroke-opacity=".25" vector-effect="non-scaling-stroke"/>${guide}</g>`+dm;
+ return defs+ring+`<g transform="translate(200 ${cy}) scale(${k})"><circle cx="4" cy="9" r="100" fill="#000" opacity=".25" filter="url(#f${u})"/><g clip-path="url(#c${u})">${c}</g>${front?`<circle r="100" fill="url(#g${u})"/>`:''}<circle r="99.5" fill="none" stroke="#000" stroke-opacity=".25" vector-effect="non-scaling-stroke"/>${gl}</g>`+dm;
 }
 
 // pestañas: se crean una vez; después solo cambian estado y miniatura
@@ -260,6 +273,10 @@ function renderEditor(){
  $('#hint').textContent=side==='back'?(p.id==='espejo'?'Reverso: espejo.':'Reverso: abridor metálico.')
   :st.img?'Arrastra la imagen para colocarla. Con el teclado: flechas para moverla, + y − para el zoom.':'Sube una imagen para verla en la chapa.';
  for(const id of ['zoom','rot','center','remove'])$('#'+id).disabled=!can;
+ $('#aviso').hidden=side!=='front';
+ $('#upName').textContent=p.name.toLowerCase();
+ $('#guide').checked=guide;
+ setArt();
 }
 const renderCols=()=>{$('#cols').innerHTML=['45','58'].map(s=>`<div class="col"><h3>${s} mm<small>de diámetro</small></h3><ul>${P.filter(p=>s in p.sizes).map(p=>`<li><button type="button" data-go="${p.id}" data-size="${s}"><span>${p.name}${p.sides?'<small>anverso y reverso</small>':''}</span><i></i><b>${pr(p,s)}</b></button></li>`).join('')}</ul></div>`).join('')};
 const renderAll=()=>{renderTabs();renderEditor()};
@@ -268,12 +285,13 @@ const renderSeries=()=>{$('#series').innerHTML=SERIES.map((se,j)=>`<article clas
  :'<li class="slot">Próximamente</li>'.repeat(4)}</ul></article>`).join('')};
 
 function select(id,s){
- cur=id;if(s)size[id]=s;side='front';renderAll();
+ cur=id;st=D[id];if(s)size[id]=s;side='front';renderAll();
  try{history.replaceState(null,'','#'+id)}catch(e){}
 }
 
 function setArt(){
- for(const a of document.querySelectorAll('.art'))a.setAttribute('transform',tf());
+ for(const a of document.querySelectorAll(`.art[data-p=${cur}]`))a.setAttribute('transform',tf());
+ $('#cover').hidden=covers(st);
  $('#zoom').value=Math.round(st.z*100);$('#rot').value=st.r;
  $('#zoomO').textContent=Math.round(st.z*100)+' %';$('#rotO').textContent=st.r+'°';
 }
@@ -282,12 +300,13 @@ const reset=()=>{st.z=1;st.r=0;st.dx=st.dy=0;setArt()};
 const say=t=>{$('#msg').textContent=t};
 
 function loadUrl(url,done,blob){
- const im=new Image();
+ const t=st,im=new Image(); // la imagen va solo al producto abierto al subirla
  im.onload=()=>{
-  if(st.img&&st.img.blob)URL.revokeObjectURL(st.img.url);
+  if(t.img&&t.img.blob)URL.revokeObjectURL(t.img.url);
   const b=200/Math.min(im.naturalWidth,im.naturalHeight); // ajuste "cubrir" al círculo
-  st.img={url,blob,W:im.naturalWidth*b,H:im.naturalHeight*b};side='front';
-  renderAll();reset();say(done);
+  Object.assign(t,{img:{url,blob,W:im.naturalWidth*b,H:im.naturalHeight*b},z:1,r:0,dx:0,dy:0});
+  side='front';guide=true;renderAll();say(done);
+  $('#mat').scrollIntoView({behavior:smooth(),block:'start'});
  };
  im.onerror=()=>{if(blob)URL.revokeObjectURL(url);say('No se ha podido abrir la imagen. Prueba con JPG o PNG.')};
  im.src=url;
@@ -295,7 +314,7 @@ function loadUrl(url,done,blob){
 function load(f){
  if(!f)return;
  if(!/^image\//.test(f.type)){say('Ese archivo no es una imagen. Usa JPG, PNG, WebP o GIF.');return}
- loadUrl(URL.createObjectURL(f),'Imagen cargada: '+f.name,1);
+ loadUrl(URL.createObjectURL(f),`Imagen cargada en ${pn()}: ${f.name}`,1);
 }
 
 function flip(){
@@ -316,13 +335,13 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(isId(h)&&h!
 $('#cols').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;select(g.dataset.go,g.dataset.size);tabs.scrollIntoView({behavior:smooth()});$('#tab-'+cur).focus({preventScroll:true})});
 $('#sizeSeg').addEventListener('change',e=>{size[cur]=e.target.value;renderAll();$(`input[name=size][value="${size[cur]}"]`).focus()});
 $('#sideSet').addEventListener('change',e=>{side=e.target.value;flip()});
-$('#file').addEventListener('change',e=>load(e.target.files[0]));
+$('#file').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
 $('#zoom').addEventListener('input',e=>setZ(e.target.value/100));
 $('#rot').addEventListener('input',e=>{st.r=+e.target.value;setArt()});
 $('#center').addEventListener('click',reset);
-$('#series').addEventListener('click',e=>{const b=e.target.closest('.dz');if(!b)return;const d=SERIES[b.dataset.serie].disenos[b.dataset.d];loadUrl(d.img,'Diseño cargado: '+d.nombre);tabs.scrollIntoView({behavior:smooth()})});
+$('#series').addEventListener('click',e=>{const b=e.target.closest('.dz');if(!b)return;const d=SERIES[b.dataset.serie].disenos[b.dataset.d];loadUrl(d.img,`Diseño «${d.nombre}» cargado en ${pn()}.`)});
 $('#remove').addEventListener('click',()=>{if(st.img.blob)URL.revokeObjectURL(st.img.url);st.img=null;$('#file').value='';say('Imagen quitada.');renderAll()});
-$('#guide').addEventListener('change',e=>{st.guide=e.target.checked;renderEditor()});
+$('#guide').addEventListener('change',e=>{guide=e.target.checked;renderEditor()});
 
 for(const z of [$('#drop'),$('#mat')]){
  z.addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('over')});
