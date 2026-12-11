@@ -114,12 +114,19 @@ legend,.lbl{font-weight:700;font-size:14px;margin-bottom:8px;padding:0}
 .dz{width:100%;border:0;background:none;padding:0;cursor:pointer;text-align:center;font-weight:700}
 .dz svg{display:block;width:100%;aspect-ratio:320/330}
 .dz span,.dz small{display:block}.dz small{font-weight:400;font-size:13px;color:var(--soft)}
+.slot.add{border-color:var(--purple);background:#fff;transition:background-color .15s ease-out}
+.slot.add:hover{background:var(--purple-l)}
+.slot.add:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.slot.add label{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;cursor:pointer;font-weight:700;color:var(--accent);text-align:center;padding:8px}
+.del{display:block;margin:2px auto 0;min-height:44px;padding:0 10px;border:0;background:none;color:var(--accent);font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer}
+.ednote{background:var(--purple-l);border-radius:12px;padding:10px 14px;font-size:15px;color:var(--ink)!important}
+#dmsg{min-height:1.5em;margin:8px 0 0;font-size:14px;color:var(--accent)}
 footer{border-top:4px solid var(--mint);color:var(--soft);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 footer img{height:44px}
 footer p{margin:0}
 @media(max-width:860px){.ed{grid-template-columns:minmax(0,1fr)}.mat{position:static}.serie{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.nav nav{margin-left:0}.note{white-space:normal}.logo{height:52px}.tab{flex:none;padding-right:14px}.dis{grid-template-columns:repeat(2,minmax(0,1fr))}.slot:nth-child(n+3){display:none}}
+@media(max-width:600px){.nav nav{margin-left:0}.note{white-space:normal}.logo{height:52px}.tab{flex:none;padding-right:14px}.dis{grid-template-columns:repeat(2,minmax(0,1fr))}.slot:not(.add):nth-child(n+3),.slot.add~.slot.add{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -179,6 +186,8 @@ footer p{margin:0}
  <div class="wrap">
   <h2 id="diT">Nuestros diseños</h2>
   <p>Series de diseños propios de Esteo Comunica. Pulsa un diseño para verlo en el producto que tengas abierto.</p>
+  <p class="ednote" id="ednote" hidden>Puedes subir diseños: pulsa «+ Subir diseño» en cualquier serie. Se guardan en la web y los verá cualquiera que la abra. Solo quien edita la web ve estos botones.</p>
+  <p id="dmsg" role="status"></p>
   <div id="series"></div>
  </div>
 </section>
@@ -280,9 +289,17 @@ function renderEditor(){
 }
 const renderCols=()=>{$('#cols').innerHTML=['45','58'].map(s=>`<div class="col"><h3>${s} mm<small>de diámetro</small></h3><ul>${P.filter(p=>s in p.sizes).map(p=>`<li><button type="button" data-go="${p.id}" data-size="${s}"><span>${p.name}${p.sides?'<small>anverso y reverso</small>':''}</span><i></i><b>${pr(p,s)}</b></button></li>`).join('')}</ul></div>`).join('')};
 const renderAll=()=>{renderTabs();renderEditor()};
-const renderSeries=()=>{$('#series').innerHTML=SERIES.map((se,j)=>`<article class="serie"><div><h3>${esc(se.nombre)}</h3>${se.desc?`<p>${esc(se.desc)}</p>`:''}</div><ul class="dis">${se.disenos.length
- ?se.disenos.map((d,k)=>`<li><button type="button" class="dz" data-serie="${j}" data-d="${k}"><svg viewBox="40 65 320 330" aria-hidden="true">${badge(P[0],0,'58','front',`d${j}_${k}`,0,esc(d.img))}</svg><span>${esc(d.nombre)}</span><small>Ver en la vista previa</small></button></li>`).join('')
- :'<li class="slot">Próximamente</li>'.repeat(4)}</ul></article>`).join('')};
+// Diseños subidos desde la web (solo en claude.ai): imagen en `assets`, ficha en la colección `disenos` de `db`.
+let up=[], shown=[], aNS=null, dNS=null; // aNS solo existe para quien puede editar la web
+const dmsg=t=>{$('#dmsg').textContent=t};
+const renderSeries=()=>{
+ shown=SERIES.map((se,j)=>[...se.disenos.map(d=>({nombre:d.nombre,img:d.img})),
+  ...up.filter(u=>u.serie===j).map(u=>({nombre:u.nombre,img:'/_blob/'+u.asset,id:u.asset}))]);
+ $('#series').innerHTML=SERIES.map((se,j)=>{const L=shown[j],free=aNS?Math.max(1,4-L.length):(L.length?0:4);
+  return `<article class="serie"><div><h3>${esc(se.nombre)}</h3>${se.desc?`<p>${esc(se.desc)}</p>`:''}</div><ul class="dis">${
+  L.map((d,k)=>`<li><button type="button" class="dz" data-serie="${j}" data-d="${k}"><svg viewBox="40 65 320 330" aria-hidden="true">${badge(P[0],0,'58','front',`d${j}_${k}`,0,esc(d.img))}</svg><span>${esc(d.nombre)}</span><small>Ver en la vista previa</small></button>${aNS&&d.id?`<button type="button" class="del" data-del="${esc(d.id)}">Quitar</button>`:''}</li>`).join('')
+  }${(aNS?`<li class="slot add"><label><input class="vh" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" data-serie="${j}"><span>+ Subir diseño</span></label></li>`:'<li class="slot">Próximamente</li>').repeat(free)}</ul></article>`}).join('');
+};
 
 function select(id,s){
  cur=id;st=D[id];if(s)size[id]=s;side='front';renderAll();
@@ -339,7 +356,34 @@ $('#file').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=
 $('#zoom').addEventListener('input',e=>setZ(e.target.value/100));
 $('#rot').addEventListener('input',e=>{st.r=+e.target.value;setArt()});
 $('#center').addEventListener('click',reset);
-$('#series').addEventListener('click',e=>{const b=e.target.closest('.dz');if(!b)return;const d=SERIES[b.dataset.serie].disenos[b.dataset.d];loadUrl(d.img,`Diseño «${d.nombre}» cargado en ${pn()}.`)});
+$('#series').addEventListener('click',async e=>{
+ const del=e.target.closest('.del');
+ if(del){
+  if(!del.dataset.ok){del.dataset.ok=1;del.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(del.isConnected){delete del.dataset.ok;del.textContent='Quitar'}},4000);return}
+  const id=del.dataset.del;del.disabled=true;
+  try{await dNS.doc('disenos/'+id).delete();await aNS.delete(id);dmsg('Diseño quitado.')}
+  catch(err){del.disabled=false;dmsg('No se ha podido quitar el diseño. Inténtalo de nuevo.')}
+  return;
+ }
+ const b=e.target.closest('.dz');if(!b)return;
+ const d=shown[b.dataset.serie][b.dataset.d];loadUrl(d.img,`Diseño «${d.nombre}» cargado en ${pn()}.`);
+});
+$('#series').addEventListener('change',async e=>{
+ const inp=e.target;if(!inp.matches('input[type=file]'))return;
+ const f=inp.files[0],j=+inp.dataset.serie;inp.value='';if(!f||!aNS)return;
+ if(!/^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type)){dmsg('Ese archivo no vale: usa una imagen JPG, PNG, WebP, GIF o SVG.');return}
+ dmsg(`Subiendo «${f.name}»…`);
+ let a=null;
+ try{
+  a=await aNS.upload(f);
+  await dNS.doc('disenos/'+a.id).set({serie:j,nombre:f.name.replace(/\.[^.]+$/,'').slice(0,80),asset:a.id,t:Date.now()});
+  dmsg(`Diseño «${f.name}» subido a ${SERIES[j].nombre}.`);
+ }catch(err){
+  if(a)aNS.delete(a.id).catch(()=>{}); // la imagen se subió pero no su ficha: no dejarla huérfana
+  const c=err&&err.code;
+  dmsg(c==='unsupported_type'?err.message:c==='too_large'?'La imagen es demasiado grande: máximo 32 MB (2 MB si es SVG).':c==='quota_or_state'?'No queda espacio para más archivos en la web.':'No se ha podido subir el diseño. Inténtalo de nuevo.');
+ }
+});
 $('#remove').addEventListener('click',()=>{if(st.img.blob)URL.revokeObjectURL(st.img.url);st.img=null;$('#file').value='';say('Imagen quitada.');renderAll()});
 $('#guide').addEventListener('change',e=>{guide=e.target.checked;renderEditor()});
 
@@ -372,6 +416,20 @@ stage.addEventListener('keydown',e=>{
 });
 
 renderAll();renderCols();renderSeries();
+
+const use=n=>window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null);
+use('db').then(d=>{
+ if(!d)return; // fuera de claude.ai o sin sesión: solo la lista SERIES
+ dNS=d;let late=false;
+ const tm=setTimeout(()=>{late=true;dmsg('Todavía no se han podido cargar los diseños guardados.')},10000);
+ d.collection('disenos').orderBy('t').onSnapshot(q=>{
+  if(!q.metadata.fromCache){clearTimeout(tm);if(late){late=false;dmsg('')}}
+  up=q.docs.map(x=>x.data()).filter(u=>u&&/^[A-Za-z0-9_-]+$/.test(u.asset||'')&&Number.isInteger(u.serie)&&u.serie>=0&&u.serie<SERIES.length)
+   .map(u=>({serie:u.serie,asset:u.asset,nombre:String(u.nombre||'Diseño')}));
+  renderSeries();
+ },()=>{clearTimeout(tm);dmsg('No se han podido cargar los diseños guardados.')});
+ use('assets').then(a=>{if(a){aNS=a;$('#ednote').hidden=false;renderSeries()}});
+});
 }
 </script>
 </body>
